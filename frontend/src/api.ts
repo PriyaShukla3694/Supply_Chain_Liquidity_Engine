@@ -585,6 +585,14 @@ export interface DiscountRecommendation {
     net_payable_if_accepted: string; // Decimal serialized as string
     requires_approval: boolean;
     status: string;
+    p_late?: number | null;
+    on_time_probability?: number | null;
+    expected_benefit?: string | null;
+    discount_cost?: string | null;
+    ebv?: string | null;
+    p_accept?: string | null;
+    delay_cost_factor_used?: string | null;
+    reasons?: string[];
 }
 
 export interface ExcludedDiscountInvoice {
@@ -598,6 +606,8 @@ export interface DiscountRecommendationsResponse {
     week_start: string;
     week_end: string;
     is_urgent: boolean;
+    urgency_source?: string;
+    model_used?: boolean;
     eligible_invoice_value: string;
     weekly_budget: string;
     existing_allocation: string;
@@ -690,12 +700,21 @@ export async function approveDiscountOffer(
 
 export async function rejectDiscountOffer(
     token: string,
-    offerId: string
+    offerId: string,
+    reason?: string
 ): Promise<DiscountOfferResponse> {
+    const init: RequestInit = reason?.trim()
+        ? {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ reason: reason.trim() }),
+          }
+        : { method: "PUT" };
+
     const response = await authFetch(
         `${API_BASE_URL}/discounts/offers/${encodeURIComponent(offerId)}/reject`,
         token,
-        { method: "PUT" }
+        init
     );
     if (!response.ok) {
         const errorMsg = await getErrorMessage(
