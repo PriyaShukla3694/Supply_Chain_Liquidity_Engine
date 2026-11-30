@@ -1,10 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from typing import Optional
+
+from fastapi import APIRouter, Body, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db, require_roles
 from app.models.user import User
 from app.schemas.discount import DiscountRecommendationsResponse
-from app.schemas.discount_offer import DiscountOfferCreate, DiscountOfferResponse
+from app.schemas.discount_offer import DiscountOfferCreate, DiscountOfferReject, DiscountOfferResponse
 from app.services.discount_optimizer import generate_discount_recommendations
 from app.services.discount_offer_service import create_discount_offer, approve_discount_offer, reject_discount_offer
 
@@ -62,6 +64,7 @@ def create_offer(
             company_id=current_user.company_id,
             invoice_id=payload.invoice_id,
             buyer_id=payload.buyer_id,
+            user_id=current_user.id,
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
@@ -102,6 +105,7 @@ def approve_offer(
 )
 def reject_offer(
     offer_id: str,
+    payload: Optional[DiscountOfferReject] = Body(default=None),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("admin", "finance_manager")),
 ):
@@ -115,6 +119,8 @@ def reject_offer(
             db=db,
             company_id=current_user.company_id,
             offer_id=offer_id,
+            user_id=current_user.id,
+            reason=payload.reason if payload else None,
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
