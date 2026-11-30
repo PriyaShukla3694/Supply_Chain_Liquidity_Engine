@@ -1,5 +1,6 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal, ROUND_HALF_UP
+from typing import Optional
 
 from sqlalchemy.orm import Session
 
@@ -10,6 +11,7 @@ from app.core.business_rules import (
     is_human_approval_required,
 )
 from app.core.clock import business_today
+from app.models.audit_log import AuditLog
 from app.models.discount_offer import DiscountOffer
 from app.models.invoice import Invoice
 from app.models.buyer import Buyer
@@ -27,11 +29,48 @@ ACTIVE_BUDGET_STATUSES = ("recommended", "offered", "accepted")
 CENT = Decimal("0.01")
 
 def _generate_offer_id(invoice_id: int) -> str:
-    """Deterministic offer id ΓÇô can be replaced with UUID later."""
+    """Deterministic offer id – can be replaced with UUID later."""
     today = business_today()
     return f"OFF-{today:%Y%m%d}-{invoice_id}"
 
-def create_discount_offer(db: Session, company_id: int, invoice_id: int, buyer_id: str) -> DiscountOffer:
+
+def _log_discount_audit(
+    db: Session,
+    user_id: Optional[int],
+    action: str,
+    offer: DiscountOffer,
+    old_status: Optional[str],
+    new_status: str,
+    timestamp: datetime,
+    reason: Optional[str] = None,
+) -> None:
+    """Add an AuditLog entry for a discount offer lifecycle event (committed with the caller's transaction)."""
+    payload = {
+        "old_status": old_status,
+        "new_status": new_status,
+        "timestamp": timestamp.isoformat(),
+        "recommendation_payload": offer.recommendation_payload,
+    }
+    if reason is not None:
+        payload["reason"] = reason
+
+    audit = AuditLog(
+        user_id=user_id,
+        action=action,
+        entity_type="discount_offer",
+        entity_id=str(offer.offer_id),
+        payload=payload,
+    )
+    db.add(audit)
+
+
+def create_discount_offer(
+    db: Session,
+    company_id: int,
+    invoice_id: int,
+    buyer_id: str,
+    user_id: Optional[int] = None,
+) -> DiscountOffer:
     """Create and persist a DiscountOffer with full businessΓÇærule validation.
 
     Raises ``ValueError`` with a descriptive message on any rule violation; the FastAPI
@@ -156,7 +195,17 @@ def create_discount_offer(db: Session, company_id: int, invoice_id: int, buyer_i
             "requires_approval": requires_approval,
         },
     )
+    now = datetime.now(timezone.utc)
     db.add(offer)
+    _log_discount_audit(
+        db=db,
+        user_id=user_id,
+        action="DISCOUNT_OFFER_CREATED",
+        offer=offer,
+        old_status=None,
+        new_status=offer.status,
+        timestamp=now,
+    )
     db.commit()
     db.refresh(offer)
     return offer
@@ -228,16 +277,33 @@ def approve_discount_offer(db: Session, company_id: int, offer_id: str, approver
     if discount_amount > remaining_budget:
         raise ValueError("Insufficient weekly budget for this offer")
 
-    # All checks passed ΓÇô update fields
+    # All checks passed – update fields and write audit log in one transaction
+    old_status = offer.status
+    now = datetime.now(timezone.utc)
     offer.status = "offered"
     offer.approved_by = approver_id
-    offer.approved_at = datetime.utcnow()
+    offer.approved_at = now
     db.add(offer)
+    _log_discount_audit(
+        db=db,
+        user_id=approver_id,
+        action="DISCOUNT_OFFER_APPROVED",
+        offer=offer,
+        old_status=old_status,
+        new_status=offer.status,
+        timestamp=now,
+    )
     db.commit()
     db.refresh(offer)
     return offer
 
-def reject_discount_offer(db: Session, company_id: int, offer_id: str) -> DiscountOffer:
+def reject_discount_offer(
+    db: Session,
+    company_id: int,
+    offer_id: str,
+    user_id: Optional[int] = None,
+    reason: Optional[str] = None,
+) -> DiscountOffer:
     """Reject a recommended DiscountOffer.
 
     - Validates ownership.
@@ -264,9 +330,20 @@ def reject_discount_offer(db: Session, company_id: int, offer_id: str) -> Discou
     if offer.deadline_date < business_today():
         raise ValueError("Offer has expired and cannot be rejected")
 
-    # No rejection reason field exists; simply change status
+    old_status = offer.status
+    now = datetime.now(timezone.utc)
     offer.status = "rejected"
     db.add(offer)
+    _log_discount_audit(
+        db=db,
+        user_id=user_id,
+        action="DISCOUNT_OFFER_REJECTED",
+        offer=offer,
+        old_status=old_status,
+        new_status=offer.status,
+        timestamp=now,
+        reason=reason,
+    )
     db.commit()
     db.refresh(offer)
     return offer

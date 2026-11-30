@@ -14,6 +14,12 @@ class DiscountOfferCreate(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class DiscountOfferReject(BaseModel):
+    """Optional payload when rejecting a discount offer."""
+
+    reason: Optional[str] = None
+
+
 class DiscountOfferResponse(BaseModel):
     """Response schema for a persisted discount offer."""
 
