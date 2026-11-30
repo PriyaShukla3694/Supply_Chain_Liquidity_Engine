@@ -23,6 +23,8 @@ from app.services.discount_optimizer import (
     _get_tier_cap,
     _get_cooldown_buyers,
     _get_existing_weekly_allocation,
+    _predict_invoice_late_prob,
+    score_invoice_ebv,
 )
 
 ACTIVE_BUDGET_STATUSES = ("recommended", "offered", "accepted")
@@ -133,8 +135,28 @@ def create_discount_offer(
     if tier_cap <= 0:
         raise ValueError("Buyer tier does not allow discounts")
 
-    rate = (tier_cap / Decimal("0.005")).to_integral_value(rounding=ROUND_HALF_UP) * Decimal("0.005")
-    rate = min(rate, tier_cap)
+    optimizer_rules = get_business_rule(db, "optimizer") or {}
+    delay_cost_factor = _decimal(optimizer_rules.get("delay_cost_factor"))
+    p_accept_scale = _decimal(optimizer_rules.get("p_accept_scale"))
+
+    p_late = _predict_invoice_late_prob(db, invoice_id)
+    ebv_result = None
+    if p_late is not None:
+        responsiveness = _decimal(getattr(buyer, "discount_responsiveness", 0))
+        ebv_result = score_invoice_ebv(
+            invoice_amount=_decimal(invoice.invoice_amount),
+            p_late=p_late,
+            responsiveness=responsiveness,
+            tier_cap=tier_cap,
+            delay_cost_factor=delay_cost_factor,
+            p_accept_scale=p_accept_scale,
+        )
+
+    if ebv_result is not None:
+        rate = ebv_result["rate"]
+    else:
+        rate = (tier_cap / Decimal("0.005")).to_integral_value(rounding=ROUND_HALF_UP) * Decimal("0.005")
+        rate = min(rate, tier_cap)
 
     amounts = calculate_discount_amounts(invoice_amount_inr=invoice.invoice_amount, discount_rate=rate)
     discount_amount = amounts["discount_amount"]
@@ -193,6 +215,13 @@ def create_discount_offer(
             "discount_amount": str(discount_amount),
             "net_payable_if_accepted": str(amounts["net_payable_if_accepted"]),
             "requires_approval": requires_approval,
+            "p_late": p_late,
+            "on_time_probability": (1.0 - p_late) if p_late is not None else None,
+            "expected_benefit": str(ebv_result["expected_benefit"]) if ebv_result else None,
+            "discount_cost": str(ebv_result["discount_cost"]) if ebv_result else None,
+            "ebv": str(ebv_result["ebv"]) if ebv_result else None,
+            "p_accept": str(ebv_result["p_accept"]) if ebv_result else None,
+            "delay_cost_factor_used": str(delay_cost_factor) if ebv_result else None,
         },
     )
     now = datetime.now(timezone.utc)

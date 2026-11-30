@@ -1,7 +1,6 @@
-
 from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
-from typing import Any
+from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
@@ -17,10 +16,17 @@ from app.models.discount_offer import DiscountOffer
 from app.models.forecast import Forecast
 from app.models.invoice import Invoice
 from app.models.supplier import Supplier
+from app.services.prediction import (
+    build_features_from_invoice,
+    predict_late_payment_features,
+)
 
 
 ACTIVE_BUDGET_STATUSES = ("recommended", "offered", "accepted")
 CENT = Decimal("0.01")
+RATE_GRID = (Decimal("0.005"), Decimal("0.010"), Decimal("0.015"))
+MAX_P_ACCEPT = Decimal("0.95")
+ON_TIME_FILTER_THRESHOLD = 0.90
 
 
 def _decimal(value: Any) -> Decimal:
@@ -32,11 +38,11 @@ def _week_bounds(today: date) -> tuple[date, date]:
     return week_start, week_start + timedelta(days=6)
 
 
-def _get_company_urgency(
+def _get_company_urgency_with_source(
     db: Session,
     company_id: int,
     today: date,
-) -> bool:
+) -> tuple[bool, str]:
     """Use the latest forecast available on or before the business date."""
     forecast = (
         db.query(Forecast)
@@ -47,8 +53,19 @@ def _get_company_urgency(
         .order_by(Forecast.forecast_date.desc(), Forecast.id.desc())
         .first()
     )
+    if not forecast:
+        return False, "none"
+    return bool(forecast.status == "URGENT"), "forecast"
 
-    return bool(forecast and forecast.status == "URGENT")
+
+def _get_company_urgency(
+    db: Session,
+    company_id: int,
+    today: date,
+) -> bool:
+    """Backward-compatible wrapper returning only the urgent boolean."""
+    urgent, _ = _get_company_urgency_with_source(db, company_id, today)
+    return urgent
 
 
 def _get_tier_cap(
@@ -121,14 +138,69 @@ def _get_existing_weekly_allocation(
     return sum((_decimal(row[0]) for row in total), Decimal("0.00"))
 
 
+def _predict_invoice_late_prob(db: Session, invoice_id: int) -> Optional[float]:
+    """Fetch P(late) from the served payment_risk_v1 model; return None if unavailable."""
+    try:
+        features = build_features_from_invoice(invoice_id=invoice_id, db=db)
+        pred = predict_late_payment_features(
+            invoice_id=invoice_id,
+            features=features,
+            db=db,
+        )
+        return float(pred.late_probability)
+    except Exception:
+        return None
+
+
+def score_invoice_ebv(
+    invoice_amount: Decimal,
+    p_late: float,
+    responsiveness: Decimal,
+    tier_cap: Decimal,
+    delay_cost_factor: Decimal,
+    p_accept_scale: Decimal,
+) -> Optional[dict]:
+    """Evaluate allowed grid rates <= tier_cap and return the rate maximizing EBV.
+
+    Returns None when no feasible rate yields EBV > 0.
+    """
+    feasible_rates = [r for r in RATE_GRID if r <= tier_cap]
+    if not feasible_rates:
+        return None
+
+    expected_benefit = invoice_amount * Decimal(str(p_late)) * delay_cost_factor
+    best: Optional[dict] = None
+
+    for rate in feasible_rates:
+        discount_cost = invoice_amount * rate
+        p_accept = min(MAX_P_ACCEPT, responsiveness * rate / p_accept_scale)
+        ebv = p_accept * (expected_benefit - discount_cost)
+
+        if best is None or ebv > best["ebv"]:
+            best = {
+                "rate": rate,
+                "expected_benefit": expected_benefit.quantize(CENT, rounding=ROUND_HALF_UP),
+                "discount_cost": discount_cost.quantize(CENT, rounding=ROUND_HALF_UP),
+                "p_accept": p_accept.quantize(Decimal("0.0001"), rounding=ROUND_HALF_UP),
+                "ebv": ebv.quantize(CENT, rounding=ROUND_HALF_UP),
+                "raw_ebv": ebv,
+            }
+
+    if best is None or best["raw_ebv"] <= Decimal("0"):
+        return None
+
+    return best
+
+
 def generate_discount_recommendations(
     db: Session,
     company_id: int,
 ) -> dict:
     """
     Generate company-scoped discount recommendations without persisting offers.
+    Uses payment_risk_v1 P(late) + EBV optimization, falling back to rule-based
+    tier-cap rates if the ML model is unavailable.
     """
-
     today = business_today()
     week_start, week_end = _week_bounds(today)
 
@@ -136,11 +208,17 @@ def generate_discount_recommendations(
     tier_rules = get_business_rule(db, "tier_max_discounts") or {}
     approval_rules = get_business_rule(db, "human_approval_thresholds") or {}
     budget_rules = get_business_rule(db, "weekly_budget_formula") or {}
+    optimizer_rules = get_business_rule(db, "optimizer") or {}
     cooldown_days = int(
         get_business_rule(db, "buyer_offer_cooldown_days") or 14
     )
 
-    urgent = _get_company_urgency(db, company_id, today)
+    delay_cost_factor = _decimal(optimizer_rules.get("delay_cost_factor"))
+    p_accept_scale = _decimal(optimizer_rules.get("p_accept_scale"))
+
+    urgent, urgency_source = _get_company_urgency_with_source(
+        db, company_id, today
+    )
 
     invoices = (
         db.query(Invoice, Buyer)
@@ -157,7 +235,7 @@ def generate_discount_recommendations(
         db, company_id, today, cooldown_days
     )
 
-    candidates = []
+    eligible_items = []
     eligible_invoice_total = Decimal("0.00")
     excluded = []
 
@@ -212,7 +290,7 @@ def generate_discount_recommendations(
 
         eligible_invoice_total += _decimal(invoice.invoice_amount)
 
-        candidates.append({
+        eligible_items.append({
             "invoice": invoice,
             "buyer": buyer,
             "days_until_due": days_until_due,
@@ -240,36 +318,155 @@ def generate_discount_recommendations(
         weekly_budget - existing_allocation,
     )
 
-    # Earlier due dates first; responsiveness is a tie-breaker.
-    candidates.sort(
-        key=lambda item: (
-            item["days_until_due"],
-            -float(item["buyer"].discount_responsiveness or 0),
-            item["invoice"].invoice_id,
-        )
-    )
+    # Score eligible items using ML model if available; otherwise rule-based fallback.
+    model_used = True
+    scored_candidates = []
 
-    recommendations = []
-
-    for item in candidates:
+    for item in eligible_items:
         invoice = item["invoice"]
         buyer = item["buyer"]
         tier_cap = item["tier_cap"]
+        inv_amount = _decimal(invoice.invoice_amount)
 
-        # Rates are selected in 0.5 percentage-point increments.
-        rate = (
-            (tier_cap / Decimal("0.005")).to_integral_value(
-                rounding=ROUND_HALF_UP
-            ) * Decimal("0.005")
+        p_late = _predict_invoice_late_prob(db, invoice.invoice_id)
+        if p_late is None:
+            model_used = False
+            # Rule-based fallback rate on 0.5% grid <= tier_cap
+            rate = (
+                (tier_cap / Decimal("0.005")).to_integral_value(
+                    rounding=ROUND_HALF_UP
+                ) * Decimal("0.005")
+            )
+            rate = min(rate, tier_cap)
+            amounts = calculate_discount_amounts(
+                invoice_amount_inr=invoice.invoice_amount,
+                discount_rate=rate,
+            )
+            scored_candidates.append({
+                **item,
+                "rate": rate,
+                "amounts": amounts,
+                "p_late": None,
+                "on_time_probability": None,
+                "expected_benefit": None,
+                "discount_cost": None,
+                "ebv": None,
+                "p_accept": None,
+                "delay_cost_factor_used": None,
+                "ebv_per_rupee": Decimal("0"),
+                "reasons": [
+                    f"Tier {(buyer.tier or '').strip().upper()} cap {tier_cap * 100:.1f}%",
+                    "model_unavailable_fallback",
+                ],
+            })
+            continue
+
+        on_time_prob = 1.0 - p_late
+        if on_time_prob >= ON_TIME_FILTER_THRESHOLD and not urgent:
+            excluded.append({
+                "invoice_id": invoice.invoice_id,
+                "buyer_id": buyer.buyer_id,
+                "reasons": ["on_time_probability_gte_90"],
+            })
+            continue
+
+        responsiveness = _decimal(getattr(buyer, "discount_responsiveness", 0))
+        ebv_result = score_invoice_ebv(
+            invoice_amount=inv_amount,
+            p_late=p_late,
+            responsiveness=responsiveness,
+            tier_cap=tier_cap,
+            delay_cost_factor=delay_cost_factor,
+            p_accept_scale=p_accept_scale,
         )
+        if ebv_result is None:
+            excluded.append({
+                "invoice_id": invoice.invoice_id,
+                "buyer_id": buyer.buyer_id,
+                "reasons": ["non_positive_ebv"],
+            })
+            continue
 
-        rate = min(rate, tier_cap)
-
+        rate = ebv_result["rate"]
         amounts = calculate_discount_amounts(
             invoice_amount_inr=invoice.invoice_amount,
             discount_rate=rate,
         )
+        disc_amt = amounts["discount_amount"]
+        ebv_per_rupee = (
+            ebv_result["raw_ebv"] / disc_amt
+            if disc_amt > Decimal("0")
+            else Decimal("0")
+        )
+        tier_label = (buyer.tier or "").strip().upper()
+        scored_candidates.append({
+            **item,
+            "rate": rate,
+            "amounts": amounts,
+            "p_late": p_late,
+            "on_time_probability": on_time_prob,
+            "expected_benefit": ebv_result["expected_benefit"],
+            "discount_cost": ebv_result["discount_cost"],
+            "ebv": ebv_result["ebv"],
+            "p_accept": ebv_result["p_accept"],
+            "delay_cost_factor_used": delay_cost_factor,
+            "ebv_per_rupee": ebv_per_rupee,
+            "reasons": [
+                f"P(late)={p_late:.2f}",
+                f"Tier {tier_label} cap {tier_cap * 100:.1f}%",
+            ],
+        })
 
+    # Enforce MAX ONE offer per buyer per run (keep buyer's highest EBV).
+    best_by_buyer: dict[str, dict] = {}
+    for cand in scored_candidates:
+        bid = cand["buyer"].buyer_id
+        prev = best_by_buyer.get(bid)
+        if prev is None:
+            best_by_buyer[bid] = cand
+            continue
+
+        cand_ebv = cand["ebv"] if cand["ebv"] is not None else Decimal("0")
+        prev_ebv = prev["ebv"] if prev["ebv"] is not None else Decimal("0")
+        cand_key = (cand_ebv, -cand["days_until_due"], -cand["invoice"].invoice_id)
+        prev_key = (prev_ebv, -prev["days_until_due"], -prev["invoice"].invoice_id)
+        if cand_key > prev_key:
+            excluded.append({
+                "invoice_id": prev["invoice"].invoice_id,
+                "buyer_id": bid,
+                "reasons": ["one_offer_per_buyer_per_run"],
+            })
+            best_by_buyer[bid] = cand
+        else:
+            excluded.append({
+                "invoice_id": cand["invoice"].invoice_id,
+                "buyer_id": bid,
+                "reasons": ["one_offer_per_buyer_per_run"],
+            })
+
+    unique_candidates = list(best_by_buyer.values())
+    if model_used:
+        unique_candidates.sort(
+            key=lambda item: (
+                -item["ebv_per_rupee"],
+                item["invoice"].invoice_id,
+            )
+        )
+    else:
+        unique_candidates.sort(
+            key=lambda item: (
+                item["days_until_due"],
+                -float(item["buyer"].discount_responsiveness or 0),
+                item["invoice"].invoice_id,
+            )
+        )
+
+    recommendations = []
+
+    for item in unique_candidates:
+        invoice = item["invoice"]
+        buyer = item["buyer"]
+        amounts = item["amounts"]
         discount_amount = amounts["discount_amount"]
 
         if discount_amount > remaining_budget:
@@ -287,19 +484,26 @@ def generate_discount_recommendations(
             max_invoice_thresh=approval_rules.get("max_invoice_amount"),
         )
 
+        rec_reasons = list(item["reasons"]) + ["within budget"]
         recommendations.append({
             "invoice_id": invoice.invoice_id,
             "buyer_id": buyer.buyer_id,
             "invoice_amount": amounts["invoice_amount"],
             "days_until_due": item["days_until_due"],
             "buyer_tier": buyer.tier,
-            "offered_rate_pct": rate,
+            "offered_rate_pct": item["rate"],
             "discount_amount": discount_amount,
-            "net_payable_if_accepted": amounts[
-                "net_payable_if_accepted"
-            ],
+            "net_payable_if_accepted": amounts["net_payable_if_accepted"],
             "requires_approval": requires_approval,
             "status": "recommended",
+            "p_late": item["p_late"],
+            "on_time_probability": item["on_time_probability"],
+            "expected_benefit": item["expected_benefit"],
+            "discount_cost": item["discount_cost"],
+            "ebv": item["ebv"],
+            "p_accept": item["p_accept"],
+            "delay_cost_factor_used": item["delay_cost_factor_used"],
+            "reasons": rec_reasons,
         })
 
         remaining_budget -= discount_amount
@@ -309,6 +513,8 @@ def generate_discount_recommendations(
         "week_start": week_start,
         "week_end": week_end,
         "is_urgent": urgent,
+        "urgency_source": urgency_source,
+        "model_used": model_used,
         "eligible_invoice_value": eligible_invoice_total,
         "weekly_budget": weekly_budget,
         "existing_allocation": existing_allocation,
