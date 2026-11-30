@@ -14,6 +14,7 @@ from app.models.discount_offer import DiscountOffer
 from app.models.forecast import Forecast
 from app.models.invoice import Invoice
 from app.models.supplier import Supplier
+from app.services import discount_optimizer
 from app.services.discount_optimizer import (
     _get_tier_cap,
     generate_discount_recommendations,
@@ -135,7 +136,19 @@ def test_eligibility_exclusions_and_tier_c_urgency(opt_db):
     assert rec_ids == {1, 8}
 
 
-def test_tier_caps_and_half_percent_grid(opt_db):
+def test_tier_caps_and_half_percent_grid(opt_db, monkeypatch):
+    """Hand arithmetic (P(late)=0.90, resp=0.50, delay_cost_factor=0.03, p_accept_scale=0.01):
+      Benefit = 100,000 * 0.90 * 0.03 = 2,700
+      r=0.005: p_accept=0.25, Cost=500  -> EBV = 0.25*(2700-500)  = 550.00
+      r=0.010: p_accept=0.50, Cost=1000 -> EBV = 0.50*(2700-1000) = 850.00 (Tier B/C-urgent max)
+      r=0.015: p_accept=0.75, Cost=1500 -> EBV = 0.75*(2700-1500) = 900.00 (Tier A max)
+    """
+    monkeypatch.setattr(
+        discount_optimizer,
+        "_predict_invoice_late_prob",
+        lambda db, invoice_id: 0.90,
+    )
+
     _add_buyer(opt_db, "B-A", tier="A")
     _add_buyer(opt_db, "B-B", tier="B")
     _add_buyer(opt_db, "B-C", tier="C")
@@ -149,9 +162,13 @@ def test_tier_caps_and_half_percent_grid(opt_db):
 
     res = generate_discount_recommendations(opt_db, company_id=1)
     rates = {r["buyer_tier"]: r["offered_rate_pct"] for r in res["recommendations"]}
+    assert rates["A"] <= Decimal("0.015")
+    assert rates["B"] <= Decimal("0.010")
     assert rates["A"] == Decimal("0.015")
     assert rates["B"] == Decimal("0.010")
     assert "C" not in rates
+    for r in res["recommendations"]:
+        assert r["offered_rate_pct"] % Decimal("0.005") == Decimal("0")
 
     # Urgent -> C up to 1.0%
     opt_db.add(
@@ -169,10 +186,23 @@ def test_tier_caps_and_half_percent_grid(opt_db):
     for r in res_urgent["recommendations"]:
         assert r["offered_rate_pct"] % Decimal("0.005") == Decimal("0")
     rates_urgent = {r["buyer_tier"]: r["offered_rate_pct"] for r in res_urgent["recommendations"]}
+    assert rates_urgent["C"] <= Decimal("0.010")
     assert rates_urgent["C"] == Decimal("0.010")
 
 
-def test_weekly_budget_clamp_and_existing_allocation(opt_db):
+def test_weekly_budget_clamp_and_existing_allocation(opt_db, monkeypatch):
+    """Hand arithmetic (P(late)=0.90, resp=0.50, Tier A):
+      Optimal rate = 1.5%; 100,000 * 1.5% = 1,500 discount.
+      Small eligible total (100,000): 1.5% = 1,500 -> clamped to min 30,000.
+      With existing allocation 29,000 (rejected 5,000 ignored): remaining = 1,000 < 1,500 -> inv 21 excluded.
+      Large eligible total (>= 10,000,000): 1.5% >= 150,000 -> clamped to max 100,000.
+    """
+    monkeypatch.setattr(
+        discount_optimizer,
+        "_predict_invoice_late_prob",
+        lambda db, invoice_id: 0.90,
+    )
+
     _add_buyer(opt_db, "B-A", tier="A")
 
     # Small eligible value (100,000 -> 1.5% = 1,500 -> clamped to min 30,000)
@@ -308,15 +338,24 @@ def test_buyer_cooldown_14_days(opt_db):
     assert "buyer_cooldown_active" in excl[30]
 
 
-def test_human_approval_thresholds_and_business_date(opt_db):
-    _add_buyer(opt_db, "B-A", tier="A")
-    # 60,000 * 1.5% = 900 <= 1,000 and invoice <= 100,000 -> requires_approval False
-    _add_invoice(opt_db, 40, "B-A", "60000.00", days_to_due=12)
-    # 80,000 * 1.5% = 1,200 > 1,000 -> requires_approval True
-    _add_invoice(opt_db, 41, "B-A", "80000.00", days_to_due=13)
-    # 120,000 > 100,000 -> requires_approval True
+def test_human_approval_thresholds_and_business_date(opt_db, monkeypatch):
+    """Hand arithmetic (P(late)=0.90, resp=0.50, delay_cost_factor=0.03):
+      - Inv 40 (60,000, Tier A): optimal rate=1.5%, discount=900 <= 1,000 & inv <= 100,000 -> requires_approval=False
+      - Inv 41 (80,000, Tier A): optimal rate=1.5%, discount=1,200 > 1,000 -> requires_approval=True
+      - Inv 42 (120,000, Tier B): optimal rate=1.0%, discount=1,200 > 1,000 & inv > 100,000 -> requires_approval=True
+    """
+    monkeypatch.setattr(
+        discount_optimizer,
+        "_predict_invoice_late_prob",
+        lambda db, invoice_id: 0.90,
+    )
+
+    _add_buyer(opt_db, "B-A1", tier="A")
+    _add_buyer(opt_db, "B-A2", tier="A")
     _add_buyer(opt_db, "B-B", tier="B")
-    # 120,000 * 1.0% = 1,200 (also > 100,000)
+
+    _add_invoice(opt_db, 40, "B-A1", "60000.00", days_to_due=12)
+    _add_invoice(opt_db, 41, "B-A2", "80000.00", days_to_due=13)
     _add_invoice(opt_db, 42, "B-B", "120000.00", days_to_due=14)
 
     res = generate_discount_recommendations(opt_db, company_id=1)
