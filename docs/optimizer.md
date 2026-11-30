@@ -35,3 +35,17 @@ Locked policy parameters from `business_rules.md`:
 2. **`p_accept` curve**: Linear in `r / p_accept_scale` capped at `0.95`, using `buyers.discount_responsiveness`. Real acceptance elasticity by rate is not empirically calibrated due to Net-30-only historical data.
 3. **Fallback mode**: When `payment_risk_v1` is unavailable, the optimizer falls back to rule-based tier-cap rates (`model_used = false`) while preserving eligibility, cooldown, 1-per-buyer, and weekly budget constraints.
 4. **Urgency fallback**: When no `Forecast` row exists on or before `business_date`, liquidity is treated as `HEALTHY` with `urgency_source = "none"`.
+
+## Sensitivity
+
+Sensitivity on the seed dataset as-of `2015-04-15` (`scripts/optimizer_sensitivity.py`):
+
+| `delay_cost_factor` | Recommendations | Total Discount (₹) | Total Expected EBV (₹) | Rates (`0.5%` / `1.0%` / `1.5%`) | Tiers (`A` / `B` / `C`) |
+|---|---|---|---|---|---|
+| `0.01` | `3` | `1,219.40` | `76.54` | `3 / 0 / 0` | `1 / 2 / 0` |
+| `0.03` (default) | `8` | `4,027.20` | `1,440.82` | `5 / 3 / 0` | `2 / 6 / 0` |
+| `0.05` | `12` | `6,448.35` | `3,988.94` | `7 / 4 / 1` | `4 / 8 / 0` |
+
+Raising `delay_cost_factor` increases the estimated liquidity benefit of accelerating late invoices, which turns more buyers EBV-positive (3 → 8 → 12 offers) and shifts optimal rates upward from 0.5% toward 1.0% and 1.5%.
+At the default `0.03`, 8 offers are recommended with total discount cost ₹4,027.20 and expected net value ₹1,440.82, well within the weekly budget cap.
+Tier C remains at 0 offers across all three settings because company liquidity is non-urgent on `2015-04-15`.

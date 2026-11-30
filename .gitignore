@@ -126,3 +126,6 @@ main_diff.txt
 
 # Frontend dependencies
 node_modules/
+
+# Backup patch files
+*.patch
