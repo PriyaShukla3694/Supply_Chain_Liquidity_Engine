@@ -13,6 +13,16 @@ from app.services.discount_offer_service import create_discount_offer, approve_d
 router = APIRouter(prefix="/discounts", tags=["Discounts"])
 
 
+def _raise_for_offer_error(exc: ValueError) -> None:
+    msg = str(exc)
+    lower = msg.lower()
+    if "does not belong" in lower:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=msg)
+    if "not found" in lower:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=msg)
+    raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=msg)
+
+
 @router.get(
     "/recommendations",
     response_model=DiscountRecommendationsResponse,
@@ -67,7 +77,7 @@ def create_offer(
             user_id=current_user.id,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+        _raise_for_offer_error(exc)
     return offer
 
 @router.put(
@@ -94,7 +104,7 @@ def approve_offer(
             approver_id=current_user.id,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+        _raise_for_offer_error(exc)
     return offer
 
 @router.put(
@@ -123,5 +133,5 @@ def reject_offer(
             reason=payload.reason if payload else None,
         )
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+        _raise_for_offer_error(exc)
     return offer

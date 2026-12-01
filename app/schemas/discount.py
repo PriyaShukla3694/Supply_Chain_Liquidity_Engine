@@ -1,7 +1,7 @@
 
 from datetime import date
 from decimal import Decimal
-from typing import List
+from typing import List, Optional
 
 from pydantic import BaseModel, ConfigDict
 
@@ -19,6 +19,14 @@ class DiscountRecommendation(BaseModel):
     net_payable_if_accepted: Decimal
     requires_approval: bool
     status: str
+    p_late: Optional[float] = None
+    on_time_probability: Optional[float] = None
+    expected_benefit: Optional[Decimal] = None
+    discount_cost: Optional[Decimal] = None
+    ebv: Optional[Decimal] = None
+    p_accept: Optional[Decimal] = None
+    delay_cost_factor_used: Optional[Decimal] = None
+    reasons: List[str] = []
 
 
 class ExcludedDiscountInvoice(BaseModel):
@@ -28,10 +36,14 @@ class ExcludedDiscountInvoice(BaseModel):
 
 
 class DiscountRecommendationsResponse(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+
     business_date: date
     week_start: date
     week_end: date
     is_urgent: bool
+    urgency_source: str = "forecast"
+    model_used: bool = True
     eligible_invoice_value: Decimal
     weekly_budget: Decimal
     existing_allocation: Decimal
