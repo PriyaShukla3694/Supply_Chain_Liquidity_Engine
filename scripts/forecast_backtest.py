@@ -172,6 +172,14 @@ def run_eval(db, company_id: int, dates: list[date], label: str) -> None:
     print(f"Predicted status: {dict(pred_statuses)} | Actual status: {dict(act_statuses)}")
     print("Confusion (pred, actual):", dict(confusion))
 
+    tp = confusion[("URGENT", "URGENT")]
+    fp = confusion[("URGENT", "WATCH")] + confusion[("URGENT", "HEALTHY")]
+    fn = confusion[("WATCH", "URGENT")] + confusion[("HEALTHY", "URGENT")]
+    prec = tp / (tp + fp) if (tp + fp) > 0 else 0.0
+    rec = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+    acc = sum(1 for (ps, ac), cnt in confusion.items() if (ps == "URGENT") == (ac == "URGENT") for _ in range(cnt)) / n
+    print(f"URGENT precision={prec:.3f} ({tp}/{tp+fp}), recall={rec:.3f} ({tp}/{tp+fn}), URGENT/not-URGENT accuracy={acc:.3f} ({int(round(acc*n))}/{n})")
+
 
 def main() -> None:
     db = SessionLocal()
@@ -180,8 +188,7 @@ def main() -> None:
         if not company:
             raise RuntimeError("No company found in database.")
         print("payments table rows:", db.query(func.count(Payment.payment_id)).scalar())
-        run_eval(db, company.id, BACKTEST_DATES_12, "AFTER FIX - 12 DATES")
-        run_eval(db, company.id, _month_end_dates_2013_2015(), "AFTER FIX - ALL MONTH-ENDS 2013-2015")
+        run_eval(db, company.id, _month_end_dates_2013_2015(), "EMPIRICAL SURVIVAL + PIPELINE - 26 MONTH-ENDS")
     finally:
         db.close()
 

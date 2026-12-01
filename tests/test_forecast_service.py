@@ -6,6 +6,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app.core.business_rules import set_business_rule
 from app.core.config import settings
 from app.db.session import Base
 from app.models.buyer import Buyer
@@ -111,7 +112,7 @@ def _seed_open(db, invoice_id: int, amount: str, due_offset_days: int, supplier_
 
 
 def test_scenario_urgent(fc_db, monkeypatch):
-    """URGENT arithmetic:
+    """URGENT arithmetic (include_pipeline=False):
       daily_outflow = 2,000 -> 7d outflow = 14,000; 30d outflow = 60,000.
       Open invoice 80,000 due at day 10 (outside 7d window), P(late)=0.50, avg_late_days=10:
         day 10 inflow = 40,000; day 20 inflow = 40,000.
@@ -119,6 +120,7 @@ def test_scenario_urgent(fc_db, monkeypatch):
       net_30d = 80,000 - 60,000 = +20,000.
       buffer_gap = 50,000 - 40,000 = +10,000 (informational only).
     """
+    set_business_rule(fc_db, "forecast", {"opening_balance": 0.0, "include_pipeline": False})
     _seed_cf(fc_db, 1, daily_outflow="2000.00", opening="50000.00", min_buffer="40000.00")
     _seed_settled_late(fc_db, 1, days_late=10, is_late=True)
     _seed_open(fc_db, 101, amount="80000.00", due_offset_days=10)
@@ -187,6 +189,7 @@ def test_overdue_invoice_placed_at_as_of_plus_avg_late_days(fc_db, monkeypatch):
 
 
 def test_business_date_company_isolation_and_model_fallback(fc_db, monkeypatch):
+    set_business_rule(fc_db, "forecast", {"opening_balance": 0.0, "include_pipeline": False})
     _seed_cf(fc_db, 1, daily_outflow="1000.00", opening="10000.00")
     _seed_cf(fc_db, 2, daily_outflow="9000.00", opening="999999.00")
 
@@ -214,3 +217,29 @@ def test_business_date_company_isolation_and_model_fallback(fc_db, monkeypatch):
     # Day 5 gets 40,000 * 0.50 = 20,000; Day 15 (5 + 10) gets 40,000 * 0.50 = 20,000
     assert res_with_cf["series"][4]["expected_inflow"] == Decimal("20000.00")
     assert res_with_cf["series"][14]["expected_inflow"] == Decimal("20000.00")
+
+
+def test_survival_conditioning_and_pipeline_toggle(fc_db, monkeypatch):
+    """Test empirical survival conditioning (early/late offsets) and pipeline inflow toggle."""
+    _seed_cf(fc_db, 1, daily_outflow="1000.00", opening="20000.00")
+    # Seed 2 settled on-time invoices: one paid 10d early (-10), one paid on due_date (0) -> 50%/50%
+    _seed_settled_late(fc_db, 1, days_late=-10, is_late=False)
+    _seed_settled_late(fc_db, 2, days_late=0, is_late=False)
+
+    # Open invoice 50,000 due at AS_OF + 5d:
+    # - offset -10 -> AS_OF - 5d (<= AS_OF, does NOT survive!)
+    # - offset   0 -> AS_OF + 5d (> AS_OF, survives -> 100% renormalized to day 5!)
+    _seed_open(fc_db, 701, amount="50000.00", due_offset_days=5)
+    monkeypatch.setattr(forecast_service, "_predict_invoice_late_prob", lambda db, inv_id: 0.0)
+
+    set_business_rule(fc_db, "forecast", {"opening_balance": 0.0, "include_pipeline": False})
+    res_no_pipe = generate_cash_forecast(fc_db, company_id=1, as_of=AS_OF)
+    assert res_no_pipe["include_pipeline"] is False
+    assert res_no_pipe["series"][4]["open_invoice_inflow"] == Decimal("50000.00")
+    assert res_no_pipe["series"][4]["pipeline_inflow"] == Decimal("0.00")
+
+    set_business_rule(fc_db, "forecast", {"opening_balance": 0.0, "include_pipeline": True})
+    res_pipe = generate_cash_forecast(fc_db, company_id=1, as_of=AS_OF)
+    assert res_pipe["include_pipeline"] is True
+    assert any(d["pipeline_inflow"] > Decimal("0.00") for d in res_pipe["series"])
+    assert any("pipeline (not yet issued)" in a for a in res_pipe["assumptions"])

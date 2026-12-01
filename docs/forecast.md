@@ -6,12 +6,10 @@
 
 1. **As-Of Date**: Uses `as_of` if supplied, otherwise `get_business_as_of_date(db)` (never `date.today()`).
 2. **Open Invoices as of `d`**: `invoice_date <= d AND (settled_date IS NULL OR settled_date > d)`.
-3. **Inflows**:
-   - `avg_late_days` and `hist_late_rate` are computed from settled invoices (`settled_date <= as_of`) for the company.
-   - For each open invoice, `P(late)` is predicted by `payment_risk_v1` (`model_used = True`). If the model is unavailable, `P(late)` falls back to `hist_late_rate` (`model_used = False`).
-   - Non-overdue invoices (`due_date >= as_of`) contribute `amount * (1 - P(late))` on `due_date` (or `as_of + 1d` if due on `as_of`) and `amount * P(late)` on `due_date + avg_late_days`.
-   - Overdue open invoices (`due_date < as_of`) are placed at `max(as_of + 1d, due_date + avg_late_days)` (using remaining expected delay rather than pushing a full `avg_late_days` past `as_of`).
-   - **Scale reconciliation note:** In the seed data, `sum(settled_invoices) / sum(cash_flows.inflow_actual) = 1.0000` (100% of `cash_flows.inflow_actual` is invoice receipts), so the 7-day negative bias came from shifting overdue collections out past Day 7, not from missing non-invoice cash.
+3. **Inflows (Empirical Survival-Conditioned Timing + Pipeline)**:
+   - From settled invoices (`settled_date <= as_of`), we estimate two empirical offset PMFs of `(settled_date - due_date).days` (`on_time_pmf` for `is_late=False`, `late_pmf` for `is_late=True`) and `issue_to_settle_pmf` of `(settled_date - invoice_date).days`.
+   - For each open invoice, `P(late)` is predicted by `payment_risk_v1` (`model_used = True`, fallback to historical late rate if unavailable). We mix the two offset PMFs as `(1 - P(late)) * on_time_pmf + P(late) * late_pmf`, condition on survival (`due_date + offset > as_of`), and renormalize over surviving dates in `[as_of + 1d .. as_of + 30d]`.
+   - **Pipeline (`pipeline (not yet issued)`, controlled by `forecast.include_pipeline`)**: Since 24.9% of next-30d inflows come from invoices issued after `as_of`, trailing 90-day mean daily invoice issuance (`<= as_of`) is convolved with `issue_to_settle_pmf` over days `1..30` and reported in `series[].pipeline_inflow`.
 4. **Outflows**: Projected daily as the trailing 30-day average of `cash_flows.outflow_actual` (`<= as_of`), because `cash_flows` contains historical actuals only (`2012-01-01` to `2015-04-15`) and no future-dated scheduled outflows.
 5. **Opening Balance & Buffer**: Taken from the latest `cash_flows.closing_balance` (`<= as_of`). If none exists, defaults to `DEFAULT_BUSINESS_RULES["forecast"]["opening_balance"]` (`0.00`). Informational `buffer_gap = opening_balance - min_cash_buffer` is reported without altering status.
 6. **Status Rule (`business_rules.md` Section 7)**:

@@ -32,6 +32,9 @@ DEFAULT_BUSINESS_RULES: Dict[str, Any] = {
         # Fallback opening balance (INR) when no CashFlow row exists on or before as_of;
         # ASSUMPTION, adjustable via business_rules table.
         "opening_balance": 0.0,
+        # Include expected inflows from pipeline (invoices not yet issued as of as_of),
+        # estimated from trailing 90-day daily issuance * empirical (settled_date - invoice_date) PMF.
+        "include_pipeline": True,
     },
 }
 
