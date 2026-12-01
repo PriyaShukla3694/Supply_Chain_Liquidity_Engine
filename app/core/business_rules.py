@@ -42,6 +42,7 @@ DEFAULT_BUSINESS_RULES: Dict[str, Any] = {
         # estimated from trailing 90-day daily issuance * empirical (settled_date - invoice_date) PMF.
         "include_pipeline": True,
     },
+    "forecast.urgency_override": None,
 }
 
 

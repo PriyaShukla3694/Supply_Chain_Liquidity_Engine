@@ -16,6 +16,8 @@ from app.models.discount_offer import DiscountOffer
 from app.models.forecast import Forecast
 from app.models.invoice import Invoice
 from app.models.supplier import Supplier
+from app.schemas.forecast import ACCURACY_NOTE
+from app.services.forecast_service import generate_cash_forecast
 from app.services.prediction import (
     build_features_from_invoice,
     predict_late_payment_features,
@@ -38,24 +40,118 @@ def _week_bounds(today: date) -> tuple[date, date]:
     return week_start, week_start + timedelta(days=6)
 
 
+def _resolve_company_urgency(
+    db: Session,
+    company_id: int,
+    today: date,
+) -> dict:
+    """Resolve liquidity urgency using the 4-step precedence order:
+    (a) manual override ('override')
+    (b) latest persisted Forecast <= today ('persisted')
+    (c) in-memory generate_cash_forecast ('computed')
+    (d) safe fallback HEALTHY ('none')
+    """
+    override_raw = get_business_rule(db, "forecast.urgency_override")
+    override_val = (
+        override_raw.strip().upper()
+        if isinstance(override_raw, str) and override_raw.strip()
+        else None
+    )
+
+    latest_date_row = (
+        db.query(Forecast.forecast_date)
+        .filter(
+            Forecast.company_id == company_id,
+            Forecast.forecast_date <= today,
+        )
+        .order_by(Forecast.forecast_date.desc())
+        .first()
+    )
+    persisted_rows = []
+    if latest_date_row:
+        persisted_rows = (
+            db.query(Forecast)
+            .filter(
+                Forecast.company_id == company_id,
+                Forecast.forecast_date == latest_date_row[0],
+            )
+            .order_by(Forecast.horizon_days.asc(), Forecast.id.desc())
+            .all()
+        )
+
+    def _extract_persisted_metrics(rows: list[Forecast]) -> tuple[Optional[Decimal], Optional[Decimal], Optional[Decimal], str]:
+        by_h = {r.horizon_days: r for r in rows}
+        r30 = by_h.get(30) or rows[0]
+        r7 = by_h.get(7)
+        net_7d = _decimal(r7.net_liquidity) if r7 else None
+        net_30d = _decimal(r30.net_liquidity) if 30 in by_h else None
+        detail = r30.detail or {}
+        buf_raw = detail.get("buffer_gap")
+        buf_gap = _decimal(buf_raw) if buf_raw is not None else None
+        return net_7d, net_30d, buf_gap, r30.status
+
+    if override_val in ("URGENT", "WATCH", "HEALTHY"):
+        if persisted_rows:
+            net_7d, net_30d, buf_gap, _ = _extract_persisted_metrics(persisted_rows)
+        else:
+            net_7d = net_30d = buf_gap = None
+        return {
+            "status": override_val,
+            "is_urgent": override_val == "URGENT",
+            "urgency_source": "override",
+            "override_active": True,
+            "net_7d": net_7d,
+            "net_30d": net_30d,
+            "buffer_gap": buf_gap,
+            "accuracy_note": ACCURACY_NOTE,
+        }
+
+    if persisted_rows:
+        net_7d, net_30d, buf_gap, p_status = _extract_persisted_metrics(persisted_rows)
+        return {
+            "status": p_status,
+            "is_urgent": p_status == "URGENT",
+            "urgency_source": "persisted",
+            "override_active": False,
+            "net_7d": net_7d,
+            "net_30d": net_30d,
+            "buffer_gap": buf_gap,
+            "accuracy_note": ACCURACY_NOTE,
+        }
+
+    try:
+        fc = generate_cash_forecast(db=db, company_id=company_id, as_of=today)
+        return {
+            "status": fc["status"],
+            "is_urgent": fc["status"] == "URGENT",
+            "urgency_source": "computed",
+            "override_active": False,
+            "net_7d": fc["net_7d"],
+            "net_30d": fc["net_30d"],
+            "buffer_gap": fc["buffer_gap"],
+            "accuracy_note": ACCURACY_NOTE,
+        }
+    except Exception:
+        return {
+            "status": "HEALTHY",
+            "is_urgent": False,
+            "urgency_source": "none",
+            "override_active": False,
+            "net_7d": None,
+            "net_30d": None,
+            "buffer_gap": None,
+            "accuracy_note": ACCURACY_NOTE,
+        }
+
+
 def _get_company_urgency_with_source(
     db: Session,
     company_id: int,
     today: date,
 ) -> tuple[bool, str]:
-    """Use the latest forecast available on or before the business date."""
-    forecast = (
-        db.query(Forecast)
-        .filter(
-            Forecast.company_id == company_id,
-            Forecast.forecast_date <= today,
-        )
-        .order_by(Forecast.forecast_date.desc(), Forecast.id.desc())
-        .first()
-    )
-    if not forecast:
-        return False, "none"
-    return bool(forecast.status == "URGENT"), "forecast"
+    """Use the 4-step urgency resolution order."""
+    resolved = _resolve_company_urgency(db, company_id, today)
+    return resolved["is_urgent"], resolved["urgency_source"]
 
 
 def _get_company_urgency(
@@ -216,9 +312,9 @@ def generate_discount_recommendations(
     delay_cost_factor = _decimal(optimizer_rules.get("delay_cost_factor"))
     p_accept_scale = _decimal(optimizer_rules.get("p_accept_scale"))
 
-    urgent, urgency_source = _get_company_urgency_with_source(
-        db, company_id, today
-    )
+    liquidity_ctx = _resolve_company_urgency(db, company_id, today)
+    urgent = liquidity_ctx["is_urgent"]
+    urgency_source = liquidity_ctx["urgency_source"]
 
     invoices = (
         db.query(Invoice, Buyer)
@@ -514,6 +610,7 @@ def generate_discount_recommendations(
         "week_end": week_end,
         "is_urgent": urgent,
         "urgency_source": urgency_source,
+        "override_active": liquidity_ctx["override_active"],
         "model_used": model_used,
         "eligible_invoice_value": eligible_invoice_total,
         "weekly_budget": weekly_budget,
@@ -525,4 +622,5 @@ def generate_discount_recommendations(
         "remaining_budget": remaining_budget,
         "recommendations": recommendations,
         "excluded_invoices": excluded,
+        "liquidity": liquidity_ctx,
     }

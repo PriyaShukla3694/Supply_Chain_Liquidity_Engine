@@ -5,6 +5,8 @@ from typing import List, Optional
 
 from pydantic import BaseModel, ConfigDict
 
+from app.schemas.forecast import ACCURACY_NOTE
+
 
 class DiscountRecommendation(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -35,6 +37,18 @@ class ExcludedDiscountInvoice(BaseModel):
     reasons: List[str]
 
 
+class LiquidityContext(BaseModel):
+    model_config = ConfigDict(protected_namespaces=(), from_attributes=True)
+
+    status: str
+    net_7d: Optional[Decimal] = None
+    net_30d: Optional[Decimal] = None
+    buffer_gap: Optional[Decimal] = None
+    urgency_source: str
+    override_active: bool = False
+    accuracy_note: str = ACCURACY_NOTE
+
+
 class DiscountRecommendationsResponse(BaseModel):
     model_config = ConfigDict(protected_namespaces=())
 
@@ -42,7 +56,8 @@ class DiscountRecommendationsResponse(BaseModel):
     week_start: date
     week_end: date
     is_urgent: bool
-    urgency_source: str = "forecast"
+    urgency_source: str = "computed"
+    override_active: bool = False
     model_used: bool = True
     eligible_invoice_value: Decimal
     weekly_budget: Decimal
@@ -51,3 +66,4 @@ class DiscountRecommendationsResponse(BaseModel):
     remaining_budget: Decimal
     recommendations: List[DiscountRecommendation]
     excluded_invoices: List[ExcludedDiscountInvoice]
+    liquidity: Optional[LiquidityContext] = None

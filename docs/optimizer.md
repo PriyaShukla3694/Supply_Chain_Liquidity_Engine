@@ -49,3 +49,12 @@ Sensitivity on the seed dataset as-of `2015-04-15` (`scripts/optimizer_sensitivi
 Raising `delay_cost_factor` increases the estimated liquidity benefit of accelerating late invoices, which turns more buyers EBV-positive (3 → 8 → 12 offers) and shifts optimal rates upward from 0.5% toward 1.0% and 1.5%.
 At the default `0.03`, 8 offers are recommended with total discount cost ₹4,027.20 and expected net value ₹1,440.82, well within the weekly budget cap.
 Tier C remains at 0 offers across all three settings because company liquidity is non-urgent on `2015-04-15`.
+
+## Urgency Resolution Order (`_resolve_company_urgency`)
+
+1. **Manual override (`urgency_source = "override"`)**: `business_rules["forecast.urgency_override"]` if set to `"URGENT"`, `"WATCH"`, or `"HEALTHY"` (admin-only `PUT /forecast/override`).
+2. **Latest persisted forecast (`urgency_source = "persisted"`)**: latest `Forecast` row for `company_id` with `forecast_date <= business_date`.
+3. **Computed in-memory (`urgency_source = "computed"`)**: calls `generate_cash_forecast(db, company_id, as_of=business_date)` without persisting (never fails the optimizer).
+4. **Safe fallback (`urgency_source = "none"`)**: treats liquidity as `HEALTHY` (`is_urgent = False`) if no forecast can be computed.
+
+Only `status == "URGENT"` (`net_7d < 0` in the locked rule) activates urgent mode (relaxes Tier C cap to `1.0%` and bypasses the `on_time_probability >= 0.90` filter). `WATCH` never changes optimizer behavior.
