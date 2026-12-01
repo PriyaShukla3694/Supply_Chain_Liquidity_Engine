@@ -23,3 +23,9 @@
 - **Overdue Collection Timing**: Overdue invoices are assumed to collect around `as_of + avg_late_days` rather than immediately on day 1.
 - **In-Sample Back-Test**: `payment_risk_v1` was trained on the 2012–2015 dataset, so historical back-test metrics on 2013–2015 dates are in-sample.
 - **Opening Balance Fallback**: `forecast.opening_balance = 0.0` is an assumption used only when `cash_flows` has no rows `<= as_of`.
+
+## Persistence (`save_forecast` & `forecasts` table)
+
+- **Horizon rows:** `save_forecast(db, company_id, result)` idempotently upserts two rows per `(company_id, forecast_date)`: `horizon_days = 7` and `horizon_days = 30`, storing summed `expected_inflow`, `expected_outflow`, `net_liquidity`, the company-level `status` on both rows, and `detail` (JSONB/JSON containing `daily_series`, `assumptions`, `model_used`, `avg_late_days`).
+- **`liquidity_gap`:** Defined as `max(0, min_cash_buffer - min_closing_balance_in_horizon)`, where `min_closing_balance_in_horizon` is the minimum projected `cumulative_balance` across the horizon days (`1..7` or `1..30`).
+- **`confidence_score`:** Intentionally left `NULL` (not fabricated) because empirical forecast error bands are not yet calibrated out-of-sample.

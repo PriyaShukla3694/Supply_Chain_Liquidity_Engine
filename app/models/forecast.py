@@ -1,4 +1,5 @@
-from sqlalchemy import Column, Integer, String, Date, DateTime, Numeric, Float, ForeignKey, CheckConstraint, func
+from sqlalchemy import Column, Integer, String, Date, DateTime, Numeric, Float, ForeignKey, CheckConstraint, JSON, func
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 from app.db.session import Base
 
@@ -17,6 +18,7 @@ class Forecast(Base):
     status = Column(String(50), default="HEALTHY", nullable=False, index=True)
     confidence_score = Column(Float, nullable=True)
     model_version = Column(String(50), nullable=True)
+    detail = Column(JSON().with_variant(JSONB, "postgresql"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
     updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=True)
 

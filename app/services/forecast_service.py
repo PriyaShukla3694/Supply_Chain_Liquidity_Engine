@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.business_rules import get_business_rule
 from app.models.cash_flow import CashFlow
+from app.models.forecast import Forecast
 from app.models.invoice import Invoice
 from app.models.supplier import Supplier
 from app.services.buyer_scoring import get_business_as_of_date
@@ -376,3 +377,119 @@ def generate_cash_forecast(
         "assumptions": assumptions,
         "series": daily_series,
     }
+
+
+def save_forecast(
+    db: Session,
+    company_id: int,
+    result: dict,
+) -> list[Forecast]:
+    """Idempotently upsert 7-day and 30-day Forecast rows for company_id + as_of."""
+    forecast_date: date = result["as_of"]
+    series = result["series"]
+    min_buffer: Decimal = result["min_cash_buffer"]
+    status_val: str = result["status"]
+    model_version = "forecast_v1+payment_risk_v1" if result["model_used"] else "forecast_v1"
+
+    serialized_series = [
+        {
+            "date": pt["date"].isoformat(),
+            "open_invoice_inflow": str(pt["open_invoice_inflow"]),
+            "pipeline_inflow": str(pt["pipeline_inflow"]),
+            "expected_inflow": str(pt["expected_inflow"]),
+            "expected_outflow": str(pt["expected_outflow"]),
+            "net": str(pt["net"]),
+            "cumulative_balance": str(pt["cumulative_balance"]),
+        }
+        for pt in series
+    ]
+
+    detail_payload = {
+        "daily_series": serialized_series,
+        "assumptions": list(result["assumptions"]),
+        "model_used": bool(result["model_used"]),
+        "avg_late_days": int(result["avg_late_days"]),
+        "opening_balance": str(result["opening_balance"]),
+        "min_cash_buffer": str(min_buffer),
+        "buffer_gap": str(result["buffer_gap"]),
+        "daily_outflow": str(result["daily_outflow"]),
+        "include_pipeline": bool(result.get("include_pipeline", True)),
+    }
+
+    saved_rows: list[Forecast] = []
+    for horizon in (7, 30):
+        slice_pts = series[:horizon]
+        exp_in = _quantize_inr(sum((pt["expected_inflow"] for pt in slice_pts), Decimal("0.00")))
+        exp_out = _quantize_inr(sum((pt["expected_outflow"] for pt in slice_pts), Decimal("0.00")))
+        net_liq = _quantize_inr(exp_in - exp_out)
+        min_closing = min((pt["cumulative_balance"] for pt in slice_pts), default=result["opening_balance"])
+        liq_gap = _quantize_inr(max(Decimal("0.00"), min_buffer - min_closing))
+
+        existing = (
+            db.query(Forecast)
+            .filter(
+                Forecast.company_id == company_id,
+                Forecast.forecast_date == forecast_date,
+                Forecast.horizon_days == horizon,
+            )
+            .first()
+        )
+        if existing is None:
+            row = Forecast(
+                company_id=company_id,
+                forecast_date=forecast_date,
+                horizon_days=horizon,
+                expected_inflow=exp_in,
+                expected_outflow=exp_out,
+                net_liquidity=net_liq,
+                liquidity_gap=liq_gap,
+                status=status_val,
+                confidence_score=None,
+                model_version=model_version,
+                detail=detail_payload,
+            )
+            db.add(row)
+        else:
+            row = existing
+            row.expected_inflow = exp_in
+            row.expected_outflow = exp_out
+            row.net_liquidity = net_liq
+            row.liquidity_gap = liq_gap
+            row.status = status_val
+            row.confidence_score = None
+            row.model_version = model_version
+            row.detail = detail_payload
+            db.add(row)
+
+        saved_rows.append(row)
+
+    db.commit()
+    for row in saved_rows:
+        db.refresh(row)
+    return saved_rows
+
+
+def get_latest_forecasts(
+    db: Session,
+    company_id: int,
+) -> list[Forecast]:
+    """Return the latest persisted Forecast rows (7d, 30d) for company_id."""
+    latest = (
+        db.query(Forecast.forecast_date)
+        .filter(Forecast.company_id == company_id)
+        .order_by(Forecast.forecast_date.desc())
+        .first()
+    )
+    if not latest:
+        return []
+
+    latest_date = latest[0]
+    return (
+        db.query(Forecast)
+        .filter(
+            Forecast.company_id == company_id,
+            Forecast.forecast_date == latest_date,
+        )
+        .order_by(Forecast.horizon_days.asc())
+        .all()
+    )

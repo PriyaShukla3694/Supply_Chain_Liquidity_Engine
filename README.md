@@ -127,3 +127,9 @@ The Vite dev server runs at `http://localhost:5173/`. To create a production bui
 cd frontend
 npm run build
 ```
+
+## Cash Forecast API Endpoints
+
+- `GET /forecast` — Generate a 30-day cash flow forecast in memory for the authenticated user's company (no DB persistence; all authenticated roles).
+- `POST /forecast/refresh` — Generate and idempotently persist 7-day and 30-day forecast rows (`admin` and `finance_manager` roles only; `analyst` returns `403`).
+- `GET /forecast/latest` — Retrieve the latest persisted 7-day and 30-day forecast rows and daily series for the authenticated user's company (`404` if none exist).
