@@ -1,8 +1,11 @@
+from datetime import datetime, timezone
 from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db, require_roles
+from app.core.business_rules import get_business_rule, set_business_rule
+from app.models.audit_log import AuditLog
 from app.models.forecast import Forecast
 from app.models.user import User
 from app.schemas.forecast import (
@@ -10,6 +13,8 @@ from app.schemas.forecast import (
     CashForecastResponse,
     ForecastDayPoint,
     ForecastHorizonSummary,
+    ForecastOverrideRequest,
+    ForecastOverrideResponse,
 )
 from app.services.forecast_service import (
     generate_cash_forecast,
@@ -73,6 +78,11 @@ def _attach_horizon_metrics(rows: list[Forecast], series: list) -> list[Forecast
     return out
 
 
+def _is_override_active(db: Session) -> bool:
+    val = get_business_rule(db, "forecast.urgency_override")
+    return isinstance(val, str) and val.upper() in ("URGENT", "WATCH", "HEALTHY")
+
+
 @router.get(
     "",
     response_model=CashForecastResponse,
@@ -89,6 +99,7 @@ def get_forecast(
     return CashForecastResponse(
         **result,
         model_version=model_ver,
+        override_active=_is_override_active(db),
         horizons=_build_in_memory_horizons(result, model_ver),
         accuracy_note=ACCURACY_NOTE,
     )
@@ -111,6 +122,7 @@ def refresh_forecast(
     return CashForecastResponse(
         **result,
         model_version=model_ver,
+        override_active=_is_override_active(db),
         horizons=_attach_horizon_metrics(rows, result["series"]),
         accuracy_note=ACCURACY_NOTE,
     )
@@ -159,8 +171,55 @@ def get_latest_forecast(
         status=row_30.status,
         model_used=bool(detail.get("model_used", False)),
         model_version=row_30.model_version or "forecast_v1",
+        override_active=_is_override_active(db),
         assumptions=list(detail.get("assumptions", [])),
         series=series,
         horizons=_attach_horizon_metrics(rows, series),
         accuracy_note=ACCURACY_NOTE,
+    )
+
+
+@router.put(
+    "/override",
+    response_model=ForecastOverrideResponse,
+    summary="Set or Clear Manual Liquidity Urgency Override",
+    description="Admin-only endpoint to set/clear forecast.urgency_override and write an AuditLog entry.",
+)
+def set_forecast_override(
+    payload: ForecastOverrideRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin")),
+):
+    _require_company(current_user)
+    old_val = get_business_rule(db, "forecast.urgency_override")
+    new_val = payload.urgency_override
+
+    set_business_rule(
+        db=db,
+        rule_key="forecast.urgency_override",
+        rule_value=new_val,
+        updated_by=current_user.username,
+        description=payload.reason,
+    )
+    now_iso = datetime.now(timezone.utc).isoformat()
+    audit = AuditLog(
+        user_id=current_user.id,
+        action="FORECAST_URGENCY_OVERRIDE",
+        entity_type="business_rule",
+        entity_id="forecast.urgency_override",
+        payload={
+            "old_value": old_val,
+            "new_value": new_val,
+            "reason": payload.reason,
+            "timestamp": now_iso,
+        },
+    )
+    db.add(audit)
+    db.commit()
+
+    return ForecastOverrideResponse(
+        urgency_override=new_val,
+        override_active=new_val is not None,
+        reason=payload.reason,
+        updated_by=current_user.username,
     )

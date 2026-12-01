@@ -1,8 +1,8 @@
 from datetime import date, datetime
 from decimal import Decimal
-from typing import List, Optional
+from typing import List, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 ACCURACY_NOTE = (
     "Payment-timing model validated in-sample on 2013-2015 back-test; "
@@ -59,7 +59,20 @@ class CashForecastResponse(BaseModel):
     status: str
     model_used: bool
     model_version: str = "forecast_v1"
+    override_active: bool = False
     assumptions: List[str]
     series: List[ForecastDayPoint]
     horizons: Optional[List[ForecastHorizonSummary]] = None
     accuracy_note: str = ACCURACY_NOTE
+
+
+class ForecastOverrideRequest(BaseModel):
+    urgency_override: Optional[Literal["URGENT", "WATCH", "HEALTHY"]] = None
+    reason: str = Field(..., min_length=1)
+
+
+class ForecastOverrideResponse(BaseModel):
+    urgency_override: Optional[str] = None
+    override_active: bool
+    reason: str
+    updated_by: str

@@ -93,7 +93,7 @@ def test_s1_high_p_late_tier_a_picks_highest_ebv_rate(ml_opt_db, monkeypatch):
 
     res = generate_discount_recommendations(ml_opt_db, company_id=1)
     assert res["model_used"] is True
-    assert res["urgency_source"] == "none"
+    assert res["urgency_source"] == "computed"
     assert res["is_urgent"] is False
     assert len(res["recommendations"]) == 1
 
@@ -144,7 +144,7 @@ def test_s2_and_s3_on_time_filter_healthy_vs_urgent(ml_opt_db, monkeypatch):
 
     res_urgent = generate_discount_recommendations(ml_opt_db, company_id=1)
     assert res_urgent["is_urgent"] is True
-    assert res_urgent["urgency_source"] == "forecast"
+    assert res_urgent["urgency_source"] == "persisted"
     excl_urgent = {e["invoice_id"]: e["reasons"] for e in res_urgent["excluded_invoices"]}
     assert "on_time_probability_gte_90" not in excl_urgent.get(201, [])
     assert "non_positive_ebv" in excl_urgent[201]
