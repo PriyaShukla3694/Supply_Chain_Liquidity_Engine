@@ -8,6 +8,7 @@ import BuyerDetails from "./pages/BuyerDetails";
 import InvoiceIntelligence from "./pages/InvoiceIntelligence";
 import RiskAnalysis from "./pages/RiskAnalysis";
 import Discounts from "./pages/Discounts";
+import Forecast from "./pages/Forecast";
 import ComingSoon from "./pages/ComingSoon";
 
 function App() {
@@ -121,12 +122,12 @@ function App() {
           }
         />
 
-        {/* Forecast (coming soon) */}
+        {/* Cash Flow Forecast */}
         <Route
           path="/forecast"
           element={
             isLoggedIn ? (
-              <ComingSoon title="Cash Flow Forecast" />
+              <Forecast />
             ) : (
               <Navigate to="/login" replace />
             )

@@ -601,12 +601,26 @@ export interface ExcludedDiscountInvoice {
     reasons: string[];
 }
 
+export interface LiquidityContext {
+    status: string;
+    forecast_status: string;
+    effective_status: string;
+    net_7d?: string | null;
+    net_30d?: string | null;
+    buffer_gap?: string | null;
+    urgency_source: string;
+    override_active: boolean;
+    override_reason?: string | null;
+    accuracy_note: string;
+}
+
 export interface DiscountRecommendationsResponse {
     business_date: string; // ISO date string
     week_start: string;
     week_end: string;
     is_urgent: boolean;
     urgency_source?: string;
+    override_active?: boolean;
     model_used?: boolean;
     eligible_invoice_value: string;
     weekly_budget: string;
@@ -615,6 +629,7 @@ export interface DiscountRecommendationsResponse {
     remaining_budget: string;
     recommendations: DiscountRecommendation[];
     excluded_invoices: ExcludedDiscountInvoice[];
+    liquidity?: LiquidityContext | null;
 }
 
 export interface DiscountOfferCreateRequest {
@@ -779,5 +794,117 @@ export async function askRagQuestion(
         throw new ApiError(response.status, errorMsg, errorMsg);
     }
 
+    return response.json();
+}
+
+
+// ---------- Forecast API ----------
+export interface ForecastDayPoint {
+    date: string;
+    open_invoice_inflow?: string | null;
+    pipeline_inflow?: string | null;
+    expected_inflow: string;
+    expected_outflow: string;
+    net: string;
+    cumulative_balance: string;
+}
+
+export interface ForecastHorizonSummary {
+    id?: number | null;
+    company_id?: number | null;
+    forecast_date?: string | null;
+    horizon_days: number;
+    expected_inflow: string;
+    expected_outflow: string;
+    net?: string | null;
+    net_liquidity: string;
+    min_balance?: string | null;
+    liquidity_gap: string;
+    status: string;
+    confidence_score?: number | null;
+    model_version?: string | null;
+    created_at?: string | null;
+}
+
+export interface CashForecastResponse {
+    company_id: number;
+    as_of: string;
+    opening_balance: string;
+    min_cash_buffer: string;
+    buffer_gap: string;
+    avg_late_days: number;
+    daily_outflow: string;
+    include_pipeline: boolean;
+    net_7d: string;
+    net_30d: string;
+    min_balance_30d: string;
+    status: string;
+    forecast_status: string;
+    effective_status: string;
+    model_used: boolean;
+    model_version: string;
+    override_active: boolean;
+    override_reason?: string | null;
+    urgency_source: string;
+    assumptions: string[];
+    series: ForecastDayPoint[];
+    horizons?: ForecastHorizonSummary[] | null;
+    accuracy_note: string;
+}
+
+export interface ForecastOverrideRequest {
+    urgency_override: "URGENT" | "WATCH" | "HEALTHY" | null;
+    reason: string;
+}
+
+export interface ForecastOverrideResponse {
+    urgency_override: string | null;
+    override_active: boolean;
+    reason: string;
+    updated_by: string;
+}
+
+export async function getForecast(token: string): Promise<CashForecastResponse> {
+    const response = await authFetch(`${API_BASE_URL}/forecast`, token);
+    if (!response.ok) {
+        const errorMsg = await getErrorMessage(response, "Unable to load cash flow forecast.");
+        throw new ApiError(response.status, errorMsg, errorMsg);
+    }
+    return response.json();
+}
+
+export async function refreshForecast(token: string): Promise<CashForecastResponse> {
+    const response = await authFetch(`${API_BASE_URL}/forecast/refresh`, token, {
+        method: "POST",
+    });
+    if (!response.ok) {
+        const errorMsg = await getErrorMessage(response, "Unable to refresh cash flow forecast.");
+        throw new ApiError(response.status, errorMsg, errorMsg);
+    }
+    return response.json();
+}
+
+export async function getLatestForecast(token: string): Promise<CashForecastResponse> {
+    const response = await authFetch(`${API_BASE_URL}/forecast/latest`, token);
+    if (!response.ok) {
+        const errorMsg = await getErrorMessage(response, "Unable to load latest persisted forecast.");
+        throw new ApiError(response.status, errorMsg, errorMsg);
+    }
+    return response.json();
+}
+
+export async function setForecastOverride(
+    token: string,
+    payload: ForecastOverrideRequest
+): Promise<ForecastOverrideResponse> {
+    const response = await authFetch(`${API_BASE_URL}/forecast/override`, token, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+        const errorMsg = await getErrorMessage(response, "Unable to update forecast override.");
+        throw new ApiError(response.status, errorMsg, errorMsg);
+    }
     return response.json();
 }
