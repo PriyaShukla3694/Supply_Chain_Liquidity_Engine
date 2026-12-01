@@ -28,6 +28,20 @@ DEFAULT_BUSINESS_RULES: Dict[str, Any] = {
         "max_budget": 100000.0,
     },
     "buyer_offer_cooldown_days": 14,
+    "optimizer": {
+        # Cost of late cash incl. financing + collection effort, as a fraction of invoice value;
+        # ASSUMPTION, adjustable via business_rules table.
+        "delay_cost_factor": 0.03,
+        "p_accept_scale": 0.01,
+    },
+    "forecast": {
+        # Fallback opening balance (INR) when no CashFlow row exists on or before as_of;
+        # ASSUMPTION, adjustable via business_rules table.
+        "opening_balance": 0.0,
+        # Include expected inflows from pipeline (invoices not yet issued as of as_of),
+        # estimated from trailing 90-day daily issuance * empirical (settled_date - invoice_date) PMF.
+        "include_pipeline": True,
+    },
 }
 
 

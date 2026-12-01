@@ -36,6 +36,6 @@ class DiscountOfferResponse(BaseModel):
     status: str
     recommended_by: str
     requires_approval: bool
-    recommendation_payload: dict
+    recommendation_payload: Optional[dict] = None
 
     model_config = ConfigDict(from_attributes=True)

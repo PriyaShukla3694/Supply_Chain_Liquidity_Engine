@@ -1,59 +1,63 @@
-﻿
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-    ArrowLeft,
-    RefreshCw,
     AlertCircle,
-    CheckCircle2,
-    Clock,
-    Wallet,
+    ArrowLeft,
     BadgePercent,
     Check,
+    CheckCircle2,
+    ChevronDown,
+    ChevronRight,
+    Clock,
+    RefreshCw,
+    ShieldAlert,
+    Wallet,
     X,
 } from "lucide-react";
 import {
-    getDiscountRecommendations,
-    createDiscountOffer,
     approveDiscountOffer,
+    createDiscountOffer,
+    getDiscountRecommendations,
     rejectDiscountOffer,
+    type DiscountRecommendation,
     type DiscountRecommendationsResponse,
 } from "../api";
 
-const cardStyle: React.CSSProperties = {
-    background: "#111827",
-    border: "1px solid #263244",
-    borderRadius: "12px",
-    padding: "20px",
-};
-
-const formatINR = (value: string | number) =>
+const formatINR = (value: string | number | null | undefined): string =>
     new Intl.NumberFormat("en-IN", {
         style: "currency",
         currency: "INR",
         maximumFractionDigits: 2,
     }).format(Number(value) || 0);
 
-const formatPercent = (value: string | number) =>
-    `${(Number(value) * 100).toFixed(1)}%`;
+const formatPercent = (value: string | number | null | undefined): string =>
+    `${((Number(value) || 0) * 100).toFixed(1)}%`;
 
 export default function Discounts() {
-    const [data, setData] =
-        useState<DiscountRecommendationsResponse | null>(null);
+    const [data, setData] = useState<DiscountRecommendationsResponse | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [actionLoadingId, setActionLoadingId] = useState<number | null>(null);
-    const [actionMessage, setActionMessage] = useState("");
-    const [actionError, setActionError] = useState("");
+    const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
+    const [expandedRows, setExpandedRows] = useState<Record<number, boolean>>({});
+    const [excludedOpen, setExcludedOpen] = useState(false);
+    const [rejectTarget, setRejectTarget] = useState<DiscountRecommendation | null>(null);
+    const [rejectReason, setRejectReason] = useState("");
 
     // Keep a created offer ID if approval/rejection needs to be retried.
-    const [createdOfferIds, setCreatedOfferIds] = useState<
-        Record<number, string>
-    >({});
+    const [createdOfferIds, setCreatedOfferIds] = useState<Record<number, string>>({});
+
+    const role = (localStorage.getItem("role") || "").toLowerCase();
+    const canManageOffers = role === "admin" || role === "finance_manager";
+
+    useEffect(() => {
+        if (!toast) return;
+        const timer = window.setTimeout(() => setToast(null), 4500);
+        return () => window.clearTimeout(timer);
+    }, [toast]);
 
     const loadRecommendations = useCallback(async () => {
         const token = localStorage.getItem("access_token");
-
         if (!token) {
             setError("Your session has expired. Please log in again.");
             setLoading(false);
@@ -62,15 +66,12 @@ export default function Discounts() {
 
         setLoading(true);
         setError("");
-
         try {
             const result = await getDiscountRecommendations(token);
             setData(result);
         } catch (err) {
             setError(
-                err instanceof Error
-                    ? err.message
-                    : "Unable to load discount recommendations."
+                err instanceof Error ? err.message : "Unable to load discount recommendations."
             );
         } finally {
             setLoading(false);
@@ -81,614 +82,533 @@ export default function Discounts() {
         void loadRecommendations();
     }, [loadRecommendations]);
 
+    const toggleRow = (invoiceId: number) => {
+        setExpandedRows((prev) => ({ ...prev, [invoiceId]: !prev[invoiceId] }));
+    };
+
     const handleOfferAction = async (
         invoiceId: number,
         buyerId: string,
-        action: "approve" | "reject"
+        action: "approve" | "reject",
+        reason?: string
     ) => {
         const token = localStorage.getItem("access_token");
-
         if (!token) {
-            setActionError("Your session has expired. Please log in again.");
+            setToast({ type: "error", message: "Your session has expired. Please log in again." });
             return;
         }
 
         setActionLoadingId(invoiceId);
-        setActionMessage("");
-        setActionError("");
+        setToast(null);
 
         try {
-            // Reuse the offer ID if offer creation already succeeded.
             let offerId = createdOfferIds[invoiceId];
-
             if (!offerId) {
                 const createdOffer = await createDiscountOffer(token, {
                     invoice_id: invoiceId,
                     buyer_id: buyerId,
                 });
-
                 offerId = createdOffer.offer_id;
-
-                setCreatedOfferIds((previous) => ({
-                    ...previous,
-                    [invoiceId]: offerId,
-                }));
+                setCreatedOfferIds((prev) => ({ ...prev, [invoiceId]: offerId }));
             }
 
             if (action === "approve") {
                 await approveDiscountOffer(token, offerId);
-                setActionMessage(
-                    `Discount offer for Invoice #${invoiceId} approved successfully.`
-                );
+                setToast({
+                    type: "success",
+                    message: `Discount offer for Invoice #${invoiceId} approved.`,
+                });
             } else {
-                await rejectDiscountOffer(token, offerId);
-                setActionMessage(
-                    `Discount offer for Invoice #${invoiceId} rejected successfully.`
-                );
+                await rejectDiscountOffer(token, offerId, reason);
+                setToast({
+                    type: "success",
+                    message: `Discount offer for Invoice #${invoiceId} rejected.`,
+                });
             }
 
-            setCreatedOfferIds((previous) => {
-                const updated = { ...previous };
+            setCreatedOfferIds((prev) => {
+                const updated = { ...prev };
                 delete updated[invoiceId];
                 return updated;
             });
 
             await loadRecommendations();
         } catch (err) {
-            setActionError(
-                err instanceof Error
-                    ? err.message
-                    : `Unable to ${action} the discount offer.`
-            );
+            setToast({
+                type: "error",
+                message:
+                    err instanceof Error ? err.message : `Unable to ${action} the discount offer.`,
+            });
         } finally {
             setActionLoadingId(null);
         }
     };
 
-    const summaryCards = data
-        ? [
-            {
-                label: "Eligible Invoice Value",
-                value: formatINR(data.eligible_invoice_value),
-                icon: Wallet,
-            },
-            {
-                label: "Weekly Budget",
-                value: formatINR(data.weekly_budget),
-                icon: BadgePercent,
-            },
-            {
-                label: "Existing Allocation",
-                value: formatINR(data.existing_allocation),
-                icon: Clock,
-            },
-            {
-                label: "New Recommendations",
-                value: formatINR(data.new_recommendation_total),
-                icon: CheckCircle2,
-            },
-            {
-                label: "Remaining Budget",
-                value: formatINR(data.remaining_budget),
-                icon: Wallet,
-            },
-        ]
-        : [];
+    const submitReject = async () => {
+        if (!rejectTarget) return;
+        const target = rejectTarget;
+        const reason = rejectReason;
+        setRejectTarget(null);
+        setRejectReason("");
+        await handleOfferAction(target.invoice_id, target.buyer_id, "reject", reason);
+    };
+
+    const colCount = canManageOffers ? 12 : 11;
 
     return (
-        <div
-            style={{
-                minHeight: "100vh",
-                background: "#0b1120",
-                color: "#e5e7eb",
-                padding: "32px",
-                fontFamily: "Inter, sans-serif",
-            }}
-        >
-            <div style={{ maxWidth: "1400px", margin: "0 auto" }}>
-                <div
-                    style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        flexWrap: "wrap",
-                        gap: "16px",
-                        marginBottom: "28px",
-                    }}
-                >
+        <div className="min-h-screen bg-white text-slate-900">
+            <div className="mx-auto max-w-7xl px-6 py-8">
+                {/* Header */}
+                <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-6">
                     <div>
                         <Link
                             to="/"
-                            style={{
-                                color: "#94a3b8",
-                                textDecoration: "none",
-                                display: "inline-flex",
-                                alignItems: "center",
-                                gap: "8px",
-                                marginBottom: "18px",
-                            }}
+                            className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-blue-700 hover:text-blue-800"
                         >
-                            <ArrowLeft size={16} />
+                            <ArrowLeft className="h-4 w-4" />
                             Back to Dashboard
                         </Link>
-
-                        <h1
-                            style={{
-                                fontSize: "28px",
-                                fontWeight: 700,
-                                margin: 0,
-                            }}
-                        >
-                            Discount Optimizer
+                        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                            Dynamic Discount Optimizer
                         </h1>
-                        <p style={{ color: "#94a3b8", marginTop: "8px" }}>
-                            AI-driven early payment discount recommendations
+                        <p className="mt-1 text-sm text-slate-500">
+                            ML-driven early-payment discount recommendations maximizing Expected Business Value (EBV).
                         </p>
                     </div>
 
-                    <button
-                        onClick={() => void loadRecommendations()}
-                        disabled={loading || actionLoadingId !== null}
-                        style={{
-                            background: "#2563eb",
-                            color: "white",
-                            border: 0,
-                            borderRadius: "8px",
-                            padding: "11px 18px",
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "8px",
-                            cursor: loading ? "not-allowed" : "pointer",
-                            opacity: loading ? 0.6 : 1,
-                        }}
-                    >
-                        <RefreshCw size={16} />
-                        Refresh
-                    </button>
+                    <div className="flex items-center gap-3">
+                        {data && (
+                            <span
+                                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${
+                                    data.model_used !== false
+                                        ? "bg-blue-50 text-blue-700 border border-blue-200"
+                                        : "bg-amber-50 text-amber-800 border border-amber-200"
+                                }`}
+                            >
+                                <BadgePercent className="h-3.5 w-3.5" />
+                                {data.model_used !== false ? "ML Model Active" : "Rule Fallback"}
+                            </span>
+                        )}
+                        <button
+                            onClick={() => void loadRecommendations()}
+                            disabled={loading || actionLoadingId !== null}
+                            className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+                            Refresh
+                        </button>
+                    </div>
                 </div>
 
-                {actionMessage && (
+                {/* Toast */}
+                {toast && (
                     <div
-                        role="status"
-                        style={{
-                            ...cardStyle,
-                            marginBottom: "18px",
-                            borderColor: "#166534",
-                            color: "#86efac",
-                        }}
+                        role={toast.type === "error" ? "alert" : "status"}
+                        className={`mb-6 flex items-center justify-between rounded-xl border px-4 py-3 text-sm font-medium shadow-sm ${
+                            toast.type === "success"
+                                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                                : "border-red-200 bg-red-50 text-red-800"
+                        }`}
                     >
-                        <CheckCircle2
-                            size={18}
-                            style={{
-                                display: "inline",
-                                verticalAlign: "middle",
-                                marginRight: "8px",
-                            }}
-                        />
-                        {actionMessage}
+                        <div className="flex items-center gap-2">
+                            {toast.type === "success" ? (
+                                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                            ) : (
+                                <AlertCircle className="h-4 w-4 shrink-0" />
+                            )}
+                            <span>{toast.message}</span>
+                        </div>
+                        <button
+                            onClick={() => setToast(null)}
+                            className="ml-4 rounded p-1 hover:bg-black/5"
+                            aria-label="Dismiss notification"
+                        >
+                            <X className="h-4 w-4" />
+                        </button>
                     </div>
                 )}
 
-                {actionError && (
-                    <div
-                        role="alert"
-                        style={{
-                            ...cardStyle,
-                            marginBottom: "18px",
-                            borderColor: "#7f1d1d",
-                            color: "#fca5a5",
-                        }}
-                    >
-                        <AlertCircle
-                            size={18}
-                            style={{
-                                display: "inline",
-                                verticalAlign: "middle",
-                                marginRight: "8px",
-                            }}
-                        />
-                        {actionError}
-                    </div>
-                )}
-
+                {/* Loading */}
                 {loading && (
-                    <div style={cardStyle}>
+                    <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 shadow-sm">
                         Loading discount recommendations...
                     </div>
                 )}
 
+                {/* Error */}
                 {!loading && error && (
-                    <div
-                        style={{
-                            ...cardStyle,
-                            borderColor: "#7f1d1d",
-                            color: "#fca5a5",
-                        }}
-                    >
-                        <div
-                            style={{
-                                display: "flex",
-                                alignItems: "center",
-                                gap: "10px",
-                            }}
-                        >
-                            <AlertCircle size={20} />
-                            <strong>Could not load recommendations</strong>
+                    <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-red-900">
+                        <div className="flex items-center gap-2 font-semibold">
+                            <AlertCircle className="h-5 w-5 text-red-700" />
+                            Could not load recommendations
                         </div>
-                        <p>{error}</p>
+                        <p className="mt-2 text-sm text-red-800">{error}</p>
                         <button
                             onClick={() => void loadRecommendations()}
-                            style={{
-                                background: "#7f1d1d",
-                                color: "white",
-                                border: 0,
-                                borderRadius: "6px",
-                                padding: "9px 14px",
-                                cursor: "pointer",
-                            }}
+                            className="mt-4 rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800"
                         >
                             Try Again
                         </button>
                     </div>
                 )}
 
+                {/* Main Content */}
                 {!loading && !error && data && (
                     <>
-                        <div
-                            style={{
-                                ...cardStyle,
-                                marginBottom: "22px",
-                                display: "flex",
-                                justifyContent: "space-between",
-                                flexWrap: "wrap",
-                                gap: "12px",
-                            }}
-                        >
-                            <div>
-                                <div style={{ color: "#94a3b8", fontSize: "13px" }}>
-                                    Business Date
+                        {/* Summary Cards */}
+                        <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                                <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                    Weekly Budget
+                                    <Wallet className="h-4 w-4 text-blue-700" />
                                 </div>
-                                <strong>{data.business_date}</strong>
-                                <p style={{ color: "#94a3b8", margin: "8px 0 0" }}>
-                                    Budget period: {data.week_start} to {data.week_end}
-                                </p>
+                                <div className="mt-3 text-2xl font-bold text-slate-900">
+                                    {formatINR(data.weekly_budget)}
+                                </div>
+                                <div className="mt-1 text-xs text-slate-500">
+                                    {data.week_start} to {data.week_end}
+                                </div>
                             </div>
 
-                            <div
-                                style={{
-                                    color: data.is_urgent ? "#fbbf24" : "#86efac",
-                                    display: "flex",
-                                    alignItems: "center",
-                                    gap: "8px",
-                                    fontWeight: 600,
-                                }}
-                            >
-                                {data.is_urgent ? (
-                                    <AlertCircle size={20} />
-                                ) : (
-                                    <CheckCircle2 size={20} />
-                                )}
-                                {data.is_urgent
-                                    ? "Urgent Liquidity Status"
-                                    : "Normal Liquidity Status"}
+                            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                                <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                    Allocated
+                                    <Clock className="h-4 w-4 text-blue-700" />
+                                </div>
+                                <div className="mt-3 text-2xl font-bold text-slate-900">
+                                    {formatINR(data.existing_allocation)}
+                                </div>
+                                <div className="mt-1 text-xs text-slate-500">
+                                    New batch: {formatINR(data.new_recommendation_total)}
+                                </div>
+                            </div>
+
+                            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                                <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                    Remaining
+                                    <BadgePercent className="h-4 w-4 text-blue-700" />
+                                </div>
+                                <div className="mt-3 text-2xl font-bold text-blue-700">
+                                    {formatINR(data.remaining_budget)}
+                                </div>
+                                <div className="mt-1 text-xs text-slate-500">
+                                    As of {data.business_date}
+                                </div>
+                            </div>
+
+                            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                                <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                    Urgency Status
+                                    <ShieldAlert
+                                        className={`h-4 w-4 ${
+                                            data.is_urgent ? "text-amber-600" : "text-emerald-600"
+                                        }`}
+                                    />
+                                </div>
+                                <div className="mt-3 flex items-center gap-2">
+                                    <span
+                                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-bold ${
+                                            data.is_urgent
+                                                ? "bg-amber-100 text-amber-800"
+                                                : "bg-emerald-100 text-emerald-800"
+                                        }`}
+                                    >
+                                        {data.is_urgent ? "URGENT" : "HEALTHY"}
+                                    </span>
+                                </div>
+                                <div className="mt-1.5 text-xs text-slate-500">
+                                    Source: {data.urgency_source === "none" ? "Default (no forecast)" : "Forecast"}
+                                </div>
                             </div>
                         </div>
 
-                        <div
-                            style={{
-                                display: "grid",
-                                gridTemplateColumns:
-                                    "repeat(auto-fit, minmax(210px, 1fr))",
-                                gap: "16px",
-                                marginBottom: "30px",
-                            }}
-                        >
-                            {summaryCards.map((card) => {
-                                const Icon = card.icon;
-                                return (
-                                    <div key={card.label} style={cardStyle}>
-                                        <div
-                                            style={{
-                                                display: "flex",
-                                                justifyContent: "space-between",
-                                                color: "#94a3b8",
-                                                fontSize: "13px",
-                                            }}
-                                        >
-                                            {card.label}
-                                            <Icon size={18} />
-                                        </div>
-                                        <div
-                                            style={{
-                                                fontSize: "21px",
-                                                fontWeight: 700,
-                                                marginTop: "14px",
-                                            }}
-                                        >
-                                            {card.value}
-                                        </div>
-                                    </div>
-                                );
-                            })}
-                        </div>
+                        {/* Recommendations Table */}
+                        <section className="mb-8">
+                            <div className="mb-3 flex items-center justify-between">
+                                <h2 className="text-lg font-semibold text-slate-900">
+                                    Recommended Discounts ({data.recommendations.length})
+                                </h2>
+                            </div>
 
-                        <section style={{ marginBottom: "32px" }}>
-                            <h2 style={{ fontSize: "20px", marginBottom: "16px" }}>
-                                Recommended Discounts
-                            </h2>
-
-                            <div
-                                style={{
-                                    ...cardStyle,
-                                    overflowX: "auto",
-                                    padding: "0",
-                                }}
-                            >
-                                <table
-                                    style={{
-                                        width: "100%",
-                                        borderCollapse: "collapse",
-                                        minWidth: "1200px",
-                                        textAlign: "left",
-                                    }}
-                                >
+                            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+                                <table className="w-full min-w-[1050px] border-collapse text-left text-sm">
                                     <thead>
-                                        <tr style={{ color: "#94a3b8", background: "#172033" }}>
-                                            {[
-                                                "Invoice ID",
-                                                "Buyer ID",
-                                                "Invoice Amount",
-                                                "Due In",
-                                                "Tier",
-                                                "Discount Rate",
-                                                "Discount Amount",
-                                                "Net Payable",
-                                                "Approval",
-                                                "Actions",
-                                            ].map((heading) => (
-                                                <th
-                                                    key={heading}
-                                                    style={{
-                                                        padding: "15px",
-                                                        fontSize: "12px",
-                                                        whiteSpace: "nowrap",
-                                                    }}
-                                                >
-                                                    {heading}
-                                                </th>
-                                            ))}
+                                        <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-600">
+                                            <th className="w-10 px-3 py-3.5" aria-label="Expand" />
+                                            <th className="px-4 py-3.5">Invoice</th>
+                                            <th className="px-4 py-3.5">Buyer</th>
+                                            <th className="px-4 py-3.5">Tier</th>
+                                            <th className="px-4 py-3.5 text-right">Amount</th>
+                                            <th className="px-4 py-3.5">Due In</th>
+                                            <th className="px-4 py-3.5 text-right">P(late)</th>
+                                            <th className="px-4 py-3.5 text-right">Offered Rate</th>
+                                            <th className="px-4 py-3.5 text-right">Discount ₹</th>
+                                            <th className="px-4 py-3.5 text-right">EBV ₹</th>
+                                            <th className="px-4 py-3.5">Approval</th>
+                                            {canManageOffers && <th className="px-4 py-3.5">Actions</th>}
                                         </tr>
                                     </thead>
-
-                                    <tbody>
+                                    <tbody className="divide-y divide-slate-200">
                                         {data.recommendations.map((item) => {
-                                            const isProcessing =
-                                                actionLoadingId === item.invoice_id;
+                                            const isExpanded = Boolean(expandedRows[item.invoice_id]);
+                                            const isProcessing = actionLoadingId === item.invoice_id;
+                                            const reasons = item.reasons || [];
 
                                             return (
-                                                <tr
-                                                    key={item.invoice_id}
-                                                    style={{
-                                                        borderTop: "1px solid #263244",
-                                                    }}
-                                                >
-                                                    <td style={{ padding: "15px" }}>
-                                                        #{item.invoice_id}
-                                                    </td>
-
-                                                    <td style={{ padding: "15px" }}>
-                                                        {item.buyer_id}
-                                                    </td>
-
-                                                    <td style={{ padding: "15px" }}>
-                                                        {formatINR(item.invoice_amount)}
-                                                    </td>
-
-                                                    <td style={{ padding: "15px" }}>
-                                                        {item.days_until_due} days
-                                                    </td>
-
-                                                    <td style={{ padding: "15px" }}>
-                                                        {item.buyer_tier}
-                                                    </td>
-
-                                                    <td style={{ padding: "15px" }}>
-                                                        {formatPercent(item.offered_rate_pct)}
-                                                    </td>
-
-                                                    <td style={{ padding: "15px" }}>
-                                                        {formatINR(item.discount_amount)}
-                                                    </td>
-
-                                                    <td style={{ padding: "15px" }}>
-                                                        {formatINR(item.net_payable_if_accepted)}
-                                                    </td>
-
-                                                    <td style={{ padding: "15px" }}>
-                                                        <span
-                                                            style={{
-                                                                color: item.requires_approval
-                                                                    ? "#fbbf24"
-                                                                    : "#86efac",
-                                                                fontWeight: 600,
-                                                            }}
-                                                        >
-                                                            {item.requires_approval
-                                                                ? "Required"
-                                                                : "Not required"}
-                                                        </span>
-                                                    </td>
-
-                                                    <td style={{ padding: "15px" }}>
-                                                        {item.requires_approval ? (
-                                                            <div
-                                                                style={{
-                                                                    display: "flex",
-                                                                    gap: "8px",
-                                                                }}
-                                                            >
-                                                                <button
-                                                                    onClick={() =>
-                                                                        void handleOfferAction(
-                                                                            item.invoice_id,
-                                                                            item.buyer_id,
-                                                                            "approve"
-                                                                        )
-                                                                    }
-                                                                    disabled={
-                                                                        actionLoadingId !== null
-                                                                    }
-                                                                    style={{
-                                                                        background: "#166534",
-                                                                        color: "white",
-                                                                        border: 0,
-                                                                        borderRadius: "6px",
-                                                                        padding: "8px 12px",
-                                                                        display: "inline-flex",
-                                                                        alignItems: "center",
-                                                                        gap: "5px",
-                                                                        cursor: actionLoadingId !== null
-                                                                            ? "not-allowed"
-                                                                            : "pointer",
-                                                                        opacity: actionLoadingId !== null
-                                                                            ? 0.6
-                                                                            : 1,
-                                                                    }}
-                                                                >
-                                                                    <Check size={15} />
-                                                                    {isProcessing
-                                                                        ? "Processing..."
-                                                                        : "Approve"}
-                                                                </button>
-
-                                                                <button
-                                                                    onClick={() =>
-                                                                        void handleOfferAction(
-                                                                            item.invoice_id,
-                                                                            item.buyer_id,
-                                                                            "reject"
-                                                                        )
-                                                                    }
-                                                                    disabled={
-                                                                        actionLoadingId !== null
-                                                                    }
-                                                                    style={{
-                                                                        background: "#991b1b",
-                                                                        color: "white",
-                                                                        border: 0,
-                                                                        borderRadius: "6px",
-                                                                        padding: "8px 12px",
-                                                                        display: "inline-flex",
-                                                                        alignItems: "center",
-                                                                        gap: "5px",
-                                                                        cursor: actionLoadingId !== null
-                                                                            ? "not-allowed"
-                                                                            : "pointer",
-                                                                        opacity: actionLoadingId !== null
-                                                                            ? 0.6
-                                                                            : 1,
-                                                                    }}
-                                                                >
-                                                                    <X size={15} />
-                                                                    {isProcessing
-                                                                        ? "Processing..."
-                                                                        : "Reject"}
-                                                                </button>
-                                                            </div>
-                                                        ) : (
-                                                            <span
-                                                                style={{
-                                                                    color: "#64748b",
-                                                                    fontSize: "12px",
-                                                                }}
-                                                            >
-                                                                No action required
+                                                <Fragment key={item.invoice_id}>
+                                                    <tr
+                                                        onClick={() => toggleRow(item.invoice_id)}
+                                                        className="cursor-pointer transition-colors hover:bg-blue-50/40"
+                                                    >
+                                                        <td className="px-3 py-3.5 text-slate-500">
+                                                            {isExpanded ? (
+                                                                <ChevronDown className="h-4 w-4 text-blue-700" />
+                                                            ) : (
+                                                                <ChevronRight className="h-4 w-4" />
+                                                            )}
+                                                        </td>
+                                                        <td className="px-4 py-3.5 font-semibold text-blue-700">
+                                                            #{item.invoice_id}
+                                                        </td>
+                                                        <td className="px-4 py-3.5 font-medium text-slate-800">
+                                                            {item.buyer_id}
+                                                        </td>
+                                                        <td className="px-4 py-3.5">
+                                                            <span className="inline-flex rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+                                                                {item.buyer_tier}
                                                             </span>
+                                                        </td>
+                                                        <td className="px-4 py-3.5 text-right tabular-nums">
+                                                            {formatINR(item.invoice_amount)}
+                                                        </td>
+                                                        <td className="px-4 py-3.5 text-slate-600">
+                                                            {item.days_until_due} days
+                                                        </td>
+                                                        <td className="px-4 py-3.5 text-right tabular-nums">
+                                                            {item.p_late != null
+                                                                ? `${(item.p_late * 100).toFixed(1)}%`
+                                                                : "—"}
+                                                        </td>
+                                                        <td className="px-4 py-3.5 text-right font-medium tabular-nums text-blue-700">
+                                                            {formatPercent(item.offered_rate_pct)}
+                                                        </td>
+                                                        <td className="px-4 py-3.5 text-right tabular-nums">
+                                                            {formatINR(item.discount_amount)}
+                                                        </td>
+                                                        <td className="px-4 py-3.5 text-right font-semibold tabular-nums text-emerald-700">
+                                                            {item.ebv != null ? formatINR(item.ebv) : "—"}
+                                                        </td>
+                                                        <td className="px-4 py-3.5">
+                                                            <span
+                                                                className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                                                    item.requires_approval
+                                                                        ? "bg-amber-100 text-amber-800"
+                                                                        : "bg-emerald-100 text-emerald-800"
+                                                                }`}
+                                                            >
+                                                                {item.requires_approval ? "Approval Needed" : "Auto-Eligible"}
+                                                            </span>
+                                                        </td>
+                                                        {canManageOffers && (
+                                                            <td
+                                                                className="px-4 py-3.5"
+                                                                onClick={(e) => e.stopPropagation()}
+                                                            >
+                                                                <div className="flex items-center gap-2">
+                                                                    <button
+                                                                        onClick={() =>
+                                                                            void handleOfferAction(
+                                                                                item.invoice_id,
+                                                                                item.buyer_id,
+                                                                                "approve"
+                                                                            )
+                                                                        }
+                                                                        disabled={actionLoadingId !== null}
+                                                                        className="inline-flex items-center gap-1 rounded-md bg-blue-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
+                                                                    >
+                                                                        <Check className="h-3.5 w-3.5" />
+                                                                        {isProcessing ? "..." : "Approve"}
+                                                                    </button>
+                                                                    <button
+                                                                        onClick={() => {
+                                                                            setRejectTarget(item);
+                                                                            setRejectReason("");
+                                                                        }}
+                                                                        disabled={actionLoadingId !== null}
+                                                                        className="inline-flex items-center gap-1 rounded-md border border-red-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                                                                    >
+                                                                        <X className="h-3.5 w-3.5" />
+                                                                        Reject
+                                                                    </button>
+                                                                </div>
+                                                            </td>
                                                         )}
-                                                    </td>
-                                                </tr>
+                                                    </tr>
+
+                                                    {isExpanded && (
+                                                        <tr className="bg-slate-50/80">
+                                                            <td colSpan={colCount} className="px-8 py-4">
+                                                                <div className="flex flex-wrap items-center justify-between gap-4">
+                                                                    <div>
+                                                                        <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                                                            Decision Reasons
+                                                                        </div>
+                                                                        {reasons.length > 0 ? (
+                                                                            <div className="mt-2 flex flex-wrap gap-2">
+                                                                                {reasons.map((r, idx) => (
+                                                                                    <span
+                                                                                        key={idx}
+                                                                                        className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-800"
+                                                                                    >
+                                                                                        {r}
+                                                                                    </span>
+                                                                                ))}
+                                                                            </div>
+                                                                        ) : (
+                                                                            <p className="mt-1 text-xs text-slate-500">
+                                                                                No decision reasons recorded.
+                                                                            </p>
+                                                                        )}
+                                                                    </div>
+
+                                                                    <div className="flex flex-wrap gap-6 text-xs text-slate-600">
+                                                                        {item.expected_benefit != null && (
+                                                                            <div>
+                                                                                <span className="text-slate-400">Expected Benefit: </span>
+                                                                                <strong className="text-slate-800">
+                                                                                    {formatINR(item.expected_benefit)}
+                                                                                </strong>
+                                                                            </div>
+                                                                        )}
+                                                                        {item.p_accept != null && (
+                                                                            <div>
+                                                                                <span className="text-slate-400">P(accept): </span>
+                                                                                <strong className="text-slate-800">
+                                                                                    {(Number(item.p_accept) * 100).toFixed(1)}%
+                                                                                </strong>
+                                                                            </div>
+                                                                        )}
+                                                                        <div>
+                                                                            <span className="text-slate-400">Net Payable: </span>
+                                                                            <strong className="text-slate-800">
+                                                                                {formatINR(item.net_payable_if_accepted)}
+                                                                            </strong>
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            </td>
+                                                        </tr>
+                                                    )}
+                                                </Fragment>
                                             );
                                         })}
                                     </tbody>
                                 </table>
 
                                 {data.recommendations.length === 0 && (
-                                    <p
-                                        style={{
-                                            padding: "24px",
-                                            color: "#94a3b8",
-                                            textAlign: "center",
-                                        }}
-                                    >
-                                        No eligible discount recommendations found.
-                                    </p>
-                                )}
-                            </div>
-                        </section>
-
-                        <section>
-                            <h2 style={{ fontSize: "20px", marginBottom: "16px" }}>
-                                Excluded Invoices
-                            </h2>
-
-                            <div style={cardStyle}>
-                                {data.excluded_invoices.length === 0 ? (
-                                    <p style={{ color: "#94a3b8" }}>
-                                        No excluded invoices.
-                                    </p>
-                                ) : (
-                                    <div style={{ display: "grid", gap: "14px" }}>
-                                        {data.excluded_invoices.map((item) => (
-                                            <div
-                                                key={item.invoice_id}
-                                                style={{
-                                                    borderBottom: "1px solid #263244",
-                                                    paddingBottom: "12px",
-                                                }}
-                                            >
-                                                <strong>
-                                                    Invoice #{item.invoice_id}
-                                                </strong>
-
-                                                <span
-                                                    style={{
-                                                        color: "#94a3b8",
-                                                        marginLeft: "12px",
-                                                    }}
-                                                >
-                                                    Buyer: {item.buyer_id}
-                                                </span>
-
-                                                <ul
-                                                    style={{
-                                                        color: "#fca5a5",
-                                                        marginBottom: 0,
-                                                    }}
-                                                >
-                                                    {item.reasons.map((reason, index) => (
-                                                        <li key={index}>{reason}</li>
-                                                    ))}
-                                                </ul>
-                                            </div>
-                                        ))}
+                                    <div className="p-10 text-center text-sm text-slate-500">
+                                        No eligible discount recommendations for this period.
                                     </div>
                                 )}
                             </div>
                         </section>
 
-                        <p
-                            style={{
-                                color: "#64748b",
-                                fontSize: "12px",
-                                marginTop: "24px",
-                            }}
-                        >
-                            These are recommendations only. Offers requiring approval
-                            must be approved or rejected by an authorized user.
-                        </p>
+                        {/* Collapsed Excluded Invoices Section */}
+                        <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+                            <button
+                                type="button"
+                                onClick={() => setExcludedOpen((prev) => !prev)}
+                                className="flex w-full items-center justify-between px-5 py-4 text-left hover:bg-slate-50"
+                            >
+                                <span className="text-sm font-semibold text-slate-800">
+                                    Excluded Invoices ({data.excluded_invoices.length})
+                                </span>
+                                {excludedOpen ? (
+                                    <ChevronDown className="h-4 w-4 text-slate-500" />
+                                ) : (
+                                    <ChevronRight className="h-4 w-4 text-slate-500" />
+                                )}
+                            </button>
+
+                            {excludedOpen && (
+                                <div className="border-t border-slate-200 px-5 py-4">
+                                    {data.excluded_invoices.length === 0 ? (
+                                        <p className="text-sm text-slate-500">No excluded invoices.</p>
+                                    ) : (
+                                        <div className="divide-y divide-slate-100">
+                                            {data.excluded_invoices.map((item) => (
+                                                <div
+                                                    key={item.invoice_id}
+                                                    className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
+                                                >
+                                                    <div>
+                                                        <strong className="text-slate-900">
+                                                            Invoice #{item.invoice_id}
+                                                        </strong>
+                                                        <span className="ml-3 text-slate-500">
+                                                            Buyer: {item.buyer_id}
+                                                        </span>
+                                                    </div>
+                                                    <div className="flex flex-wrap gap-1.5">
+                                                        {item.reasons.map((reason, idx) => (
+                                                            <span
+                                                                key={idx}
+                                                                className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-700"
+                                                            >
+                                                                {reason}
+                                                            </span>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </section>
                     </>
                 )}
             </div>
+
+            {/* Reject Reason Modal */}
+            {rejectTarget && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+                    <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
+                        <h3 className="text-lg font-semibold text-slate-900">
+                            Reject Discount Offer — Invoice #{rejectTarget.invoice_id}
+                        </h3>
+                        <p className="mt-1 text-sm text-slate-500">
+                            Provide a reason for rejecting this recommendation (recorded in audit logs).
+                        </p>
+                        <textarea
+                            value={rejectReason}
+                            onChange={(e) => setRejectReason(e.target.value)}
+                            rows={3}
+                            placeholder="e.g., Margin too tight for this buyer..."
+                            className="mt-4 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-700 focus:ring-1 focus:ring-blue-700"
+                        />
+                        <div className="mt-5 flex justify-end gap-3">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setRejectTarget(null);
+                                    setRejectReason("");
+                                }}
+                                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => void submitReject()}
+                                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
+                            >
+                                Confirm Reject
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
