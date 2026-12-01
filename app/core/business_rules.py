@@ -28,6 +28,11 @@ DEFAULT_BUSINESS_RULES: Dict[str, Any] = {
         "max_budget": 100000.0,
     },
     "buyer_offer_cooldown_days": 14,
+    "forecast": {
+        # Fallback opening balance (INR) when no CashFlow row exists on or before as_of;
+        # ASSUMPTION, adjustable via business_rules table.
+        "opening_balance": 0.0,
+    },
 }
 
 
