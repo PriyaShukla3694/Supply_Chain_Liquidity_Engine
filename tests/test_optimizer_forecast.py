@@ -181,10 +181,15 @@ def test_override_rbac_audit_and_response_shape(opt_fc_setup):
     assert audits[0].payload["new_value"] == "URGENT"
     assert audits[0].payload["reason"] == "Cash crunch drill"
 
-    # GET /forecast and GET /discounts/recommendations show override_active=True and preserve all fields
+    # GET /forecast and GET /discounts/recommendations show override_active=True, forecast_status, effective_status, override_reason
     r_fc = c.get("/forecast", headers=s["analyst_headers"])
     assert r_fc.status_code == 200
-    assert r_fc.json()["override_active"] is True
+    fc_body = r_fc.json()
+    assert fc_body["override_active"] is True
+    assert fc_body["override_reason"] == "Cash crunch drill"
+    assert fc_body["forecast_status"] in ("HEALTHY", "WATCH", "URGENT")
+    assert fc_body["effective_status"] == "URGENT"
+    assert fc_body["urgency_source"] == "override"
 
     r_disc = c.get("/discounts/recommendations", headers=s["admin_headers"])
     assert r_disc.status_code == 200
@@ -193,4 +198,7 @@ def test_override_rbac_audit_and_response_shape(opt_fc_setup):
     assert body["urgency_source"] == "override"
     assert body["is_urgent"] is True
     assert body["liquidity"]["status"] == "URGENT"
+    assert body["liquidity"]["effective_status"] == "URGENT"
+    assert body["liquidity"]["forecast_status"] == fc_body["forecast_status"]
+    assert body["liquidity"]["override_reason"] == "Cash crunch drill"
     assert "weekly_budget" in body and "recommendations" in body and "excluded_invoices" in body

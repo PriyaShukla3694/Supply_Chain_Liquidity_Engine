@@ -11,6 +11,7 @@ from app.core.business_rules import (
     is_human_approval_required,
 )
 from app.core.clock import business_today
+from app.models.business_rule import BusinessRule
 from app.models.buyer import Buyer
 from app.models.discount_offer import DiscountOffer
 from app.models.forecast import Forecast
@@ -57,6 +58,14 @@ def _resolve_company_urgency(
         if isinstance(override_raw, str) and override_raw.strip()
         else None
     )
+    override_reason: Optional[str] = None
+    if override_val in ("URGENT", "WATCH", "HEALTHY"):
+        rule_rec = (
+            db.query(BusinessRule)
+            .filter(BusinessRule.rule_key == "forecast.urgency_override")
+            .first()
+        )
+        override_reason = rule_rec.description if rule_rec else None
 
     latest_date_row = (
         db.query(Forecast.forecast_date)
@@ -92,14 +101,27 @@ def _resolve_company_urgency(
 
     if override_val in ("URGENT", "WATCH", "HEALTHY"):
         if persisted_rows:
-            net_7d, net_30d, buf_gap, _ = _extract_persisted_metrics(persisted_rows)
+            net_7d, net_30d, buf_gap, fc_status = _extract_persisted_metrics(persisted_rows)
         else:
-            net_7d = net_30d = buf_gap = None
+            try:
+                fc = generate_cash_forecast(db=db, company_id=company_id, as_of=today)
+                net_7d, net_30d, buf_gap, fc_status = (
+                    fc["net_7d"],
+                    fc["net_30d"],
+                    fc["buffer_gap"],
+                    fc["status"],
+                )
+            except Exception:
+                net_7d = net_30d = buf_gap = None
+                fc_status = "HEALTHY"
         return {
             "status": override_val,
+            "forecast_status": fc_status,
+            "effective_status": override_val,
             "is_urgent": override_val == "URGENT",
             "urgency_source": "override",
             "override_active": True,
+            "override_reason": override_reason,
             "net_7d": net_7d,
             "net_30d": net_30d,
             "buffer_gap": buf_gap,
@@ -110,9 +132,12 @@ def _resolve_company_urgency(
         net_7d, net_30d, buf_gap, p_status = _extract_persisted_metrics(persisted_rows)
         return {
             "status": p_status,
+            "forecast_status": p_status,
+            "effective_status": p_status,
             "is_urgent": p_status == "URGENT",
             "urgency_source": "persisted",
             "override_active": False,
+            "override_reason": None,
             "net_7d": net_7d,
             "net_30d": net_30d,
             "buffer_gap": buf_gap,
@@ -123,9 +148,12 @@ def _resolve_company_urgency(
         fc = generate_cash_forecast(db=db, company_id=company_id, as_of=today)
         return {
             "status": fc["status"],
+            "forecast_status": fc["status"],
+            "effective_status": fc["status"],
             "is_urgent": fc["status"] == "URGENT",
             "urgency_source": "computed",
             "override_active": False,
+            "override_reason": None,
             "net_7d": fc["net_7d"],
             "net_30d": fc["net_30d"],
             "buffer_gap": fc["buffer_gap"],
@@ -134,9 +162,12 @@ def _resolve_company_urgency(
     except Exception:
         return {
             "status": "HEALTHY",
+            "forecast_status": "HEALTHY",
+            "effective_status": "HEALTHY",
             "is_urgent": False,
             "urgency_source": "none",
             "override_active": False,
+            "override_reason": None,
             "net_7d": None,
             "net_30d": None,
             "buffer_gap": None,

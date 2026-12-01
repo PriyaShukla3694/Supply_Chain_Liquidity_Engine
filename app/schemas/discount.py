@@ -41,11 +41,14 @@ class LiquidityContext(BaseModel):
     model_config = ConfigDict(protected_namespaces=(), from_attributes=True)
 
     status: str
+    forecast_status: str = "HEALTHY"
+    effective_status: str = "HEALTHY"
     net_7d: Optional[Decimal] = None
     net_30d: Optional[Decimal] = None
     buffer_gap: Optional[Decimal] = None
     urgency_source: str
     override_active: bool = False
+    override_reason: Optional[str] = None
     accuracy_note: str = ACCURACY_NOTE
 
 

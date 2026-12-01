@@ -255,6 +255,49 @@ export default function Discounts() {
                 {/* Main Content */}
                 {!loading && !error && data && (
                     <>
+                        {data.liquidity && (
+                            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50/60 px-5 py-3.5 text-sm">
+                                <div className="flex flex-wrap items-center gap-3">
+                                    <span className="font-semibold text-slate-700">
+                                        Liquidity Context:
+                                    </span>
+                                    <span
+                                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                                            data.liquidity.effective_status === "URGENT"
+                                                ? "bg-red-100 text-red-800"
+                                                : data.liquidity.effective_status === "WATCH"
+                                                  ? "bg-amber-100 text-amber-800"
+                                                  : "bg-emerald-100 text-emerald-800"
+                                        }`}
+                                    >
+                                        {data.liquidity.effective_status}
+                                    </span>
+                                    <span className="text-slate-600">
+                                        Source: <strong>{data.liquidity.urgency_source}</strong>
+                                    </span>
+                                    {data.liquidity.net_7d != null && (
+                                        <span className="text-slate-600">
+                                            7d Net: <strong>{formatINR(data.liquidity.net_7d)}</strong>
+                                        </span>
+                                    )}
+                                    {data.liquidity.override_active && (
+                                        <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">
+                                            Override Active
+                                            {data.liquidity.override_reason
+                                                ? ` (${data.liquidity.override_reason})`
+                                                : ""}
+                                        </span>
+                                    )}
+                                </div>
+                                <Link
+                                    to="/forecast"
+                                    className="text-xs font-semibold text-blue-700 hover:text-blue-800"
+                                >
+                                    View Cash Forecast →
+                                </Link>
+                            </div>
+                        )}
+
                         {/* Summary Cards */}
                         <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                             <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">

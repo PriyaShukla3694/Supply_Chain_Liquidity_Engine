@@ -57,9 +57,13 @@ class CashForecastResponse(BaseModel):
     net_30d: Decimal
     min_balance_30d: Decimal
     status: str
+    forecast_status: str = "HEALTHY"
+    effective_status: str = "HEALTHY"
     model_used: bool
     model_version: str = "forecast_v1"
     override_active: bool = False
+    override_reason: Optional[str] = None
+    urgency_source: str = "computed"
     assumptions: List[str]
     series: List[ForecastDayPoint]
     horizons: Optional[List[ForecastHorizonSummary]] = None

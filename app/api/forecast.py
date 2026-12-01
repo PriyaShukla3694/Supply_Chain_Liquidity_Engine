@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_db, require_roles
 from app.core.business_rules import get_business_rule, set_business_rule
 from app.models.audit_log import AuditLog
+from app.models.business_rule import BusinessRule
 from app.models.forecast import Forecast
 from app.models.user import User
 from app.schemas.forecast import (
@@ -78,9 +79,16 @@ def _attach_horizon_metrics(rows: list[Forecast], series: list) -> list[Forecast
     return out
 
 
-def _is_override_active(db: Session) -> bool:
+def _get_override_info(db: Session) -> tuple[bool, str | None, str | None]:
     val = get_business_rule(db, "forecast.urgency_override")
-    return isinstance(val, str) and val.upper() in ("URGENT", "WATCH", "HEALTHY")
+    if isinstance(val, str) and val.strip().upper() in ("URGENT", "WATCH", "HEALTHY"):
+        rule_rec = (
+            db.query(BusinessRule)
+            .filter(BusinessRule.rule_key == "forecast.urgency_override")
+            .first()
+        )
+        return True, val.strip().upper(), (rule_rec.description if rule_rec else None)
+    return False, None, None
 
 
 @router.get(
@@ -96,10 +104,18 @@ def get_forecast(
     company_id = _require_company(current_user)
     result = generate_cash_forecast(db=db, company_id=company_id)
     model_ver = "forecast_v1+payment_risk_v1" if result["model_used"] else "forecast_v1"
+    ovr_active, ovr_val, ovr_reason = _get_override_info(db)
+    fc_status = result["status"]
+    eff_status = ovr_val if ovr_active and ovr_val else fc_status
+    urg_src = "override" if ovr_active else "computed"
     return CashForecastResponse(
         **result,
+        forecast_status=fc_status,
+        effective_status=eff_status,
         model_version=model_ver,
-        override_active=_is_override_active(db),
+        override_active=ovr_active,
+        override_reason=ovr_reason,
+        urgency_source=urg_src,
         horizons=_build_in_memory_horizons(result, model_ver),
         accuracy_note=ACCURACY_NOTE,
     )
@@ -119,10 +135,17 @@ def refresh_forecast(
     result = generate_cash_forecast(db=db, company_id=company_id)
     rows = save_forecast(db=db, company_id=company_id, result=result)
     model_ver = rows[0].model_version or ("forecast_v1+payment_risk_v1" if result["model_used"] else "forecast_v1")
+    ovr_active, ovr_val, ovr_reason = _get_override_info(db)
+    fc_status = result["status"]
+    eff_status = ovr_val if ovr_active and ovr_val else fc_status
     return CashForecastResponse(
         **result,
+        forecast_status=fc_status,
+        effective_status=eff_status,
         model_version=model_ver,
-        override_active=_is_override_active(db),
+        override_active=ovr_active,
+        override_reason=ovr_reason,
+        urgency_source="override" if ovr_active else "persisted",
         horizons=_attach_horizon_metrics(rows, result["series"]),
         accuracy_note=ACCURACY_NOTE,
     )
@@ -156,6 +179,10 @@ def get_latest_forecast(
         min((pt.cumulative_balance for pt in series), default=Decimal("0.00"))
     )
 
+    ovr_active, ovr_val, ovr_reason = _get_override_info(db)
+    fc_status = row_30.status
+    eff_status = ovr_val if ovr_active and ovr_val else fc_status
+
     return CashForecastResponse(
         company_id=company_id,
         as_of=row_30.forecast_date,
@@ -168,10 +195,14 @@ def get_latest_forecast(
         net_7d=Decimal(str(row_7.net_liquidity)),
         net_30d=Decimal(str(row_30.net_liquidity)),
         min_balance_30d=min_bal,
-        status=row_30.status,
+        status=fc_status,
+        forecast_status=fc_status,
+        effective_status=eff_status,
         model_used=bool(detail.get("model_used", False)),
         model_version=row_30.model_version or "forecast_v1",
-        override_active=_is_override_active(db),
+        override_active=ovr_active,
+        override_reason=ovr_reason,
+        urgency_source="override" if ovr_active else "persisted",
         assumptions=list(detail.get("assumptions", [])),
         series=series,
         horizons=_attach_horizon_metrics(rows, series),
