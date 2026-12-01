@@ -144,9 +144,16 @@ def test_forecast_rbac_and_404_when_none(forecast_api_setup):
     r_404 = c.get("/forecast/latest", headers=s["analyst1_headers"])
     assert r_404.status_code == 404
 
-    # Analyst can GET /forecast, gets 403 on POST /forecast/refresh
-    r_get = c.get("/forecast", headers=s["analyst1_headers"])
-    assert r_get.status_code == 200
+    # All authenticated roles get 200 on GET /forecast; analyst gets 403 on POST /forecast/refresh
+    for hdr in (s["admin1_headers"], s["finance1_headers"], s["analyst1_headers"]):
+        r_get = c.get("/forecast", headers=hdr)
+        assert r_get.status_code == 200
+        g_body = r_get.json()
+        assert g_body["accuracy_note"] == ACCURACY_NOTE
+        assert len(g_body["horizons"]) == 2
+        assert {h["horizon_days"] for h in g_body["horizons"]} == {7, 30}
+        assert all(h["min_balance"] is not None and h["net"] is not None for h in g_body["horizons"])
+
     assert s["db"].query(Forecast).count() == 0  # GET does not persist
 
     r_forbid = c.post("/forecast/refresh", headers=s["analyst1_headers"])
@@ -184,3 +191,9 @@ def test_forecast_idempotent_persistence_shape_and_isolation(forecast_api_setup)
     # Company 2 has no persisted forecast -> 404 (isolated from company 1)
     r_latest_c2 = c.get("/forecast/latest", headers=s["admin2_headers"])
     assert r_latest_c2.status_code == 404
+
+    # Company 2 GET /forecast returns company 2's own balance, not company 1's
+    r_get_c2 = c.get("/forecast", headers=s["admin2_headers"])
+    assert r_get_c2.status_code == 200
+    assert r_get_c2.json()["company_id"] == 2
+    assert r_get_c2.json()["opening_balance"] == "200000.00"

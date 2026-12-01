@@ -26,13 +26,15 @@ class ForecastDayPoint(BaseModel):
 class ForecastHorizonSummary(BaseModel):
     model_config = ConfigDict(protected_namespaces=(), from_attributes=True)
 
-    id: int
-    company_id: int
-    forecast_date: date
+    id: Optional[int] = None
+    company_id: Optional[int] = None
+    forecast_date: Optional[date] = None
     horizon_days: int
     expected_inflow: Decimal
     expected_outflow: Decimal
+    net: Optional[Decimal] = None
     net_liquidity: Decimal
+    min_balance: Optional[Decimal] = None
     liquidity_gap: Decimal
     status: str
     confidence_score: Optional[float] = None

@@ -29,6 +29,50 @@ def _require_company(current_user: User) -> int:
     return current_user.company_id
 
 
+def _build_in_memory_horizons(result: dict, model_ver: str) -> list[ForecastHorizonSummary]:
+    series = result["series"]
+    min_buf = result["min_cash_buffer"]
+    out: list[ForecastHorizonSummary] = []
+    for h in (7, 30):
+        pts = series[:h]
+        exp_in = sum((p["expected_inflow"] for p in pts), Decimal("0.00"))
+        exp_out = sum((p["expected_outflow"] for p in pts), Decimal("0.00"))
+        net_val = exp_in - exp_out
+        min_bal = min((p["cumulative_balance"] for p in pts), default=result["opening_balance"])
+        gap = max(Decimal("0.00"), min_buf - min_bal)
+        out.append(
+            ForecastHorizonSummary(
+                company_id=result["company_id"],
+                forecast_date=result["as_of"],
+                horizon_days=h,
+                expected_inflow=exp_in,
+                expected_outflow=exp_out,
+                net=net_val,
+                net_liquidity=net_val,
+                min_balance=min_bal,
+                liquidity_gap=gap,
+                status=result["status"],
+                model_version=model_ver,
+            )
+        )
+    return out
+
+
+def _attach_horizon_metrics(rows: list[Forecast], series: list) -> list[ForecastHorizonSummary]:
+    out: list[ForecastHorizonSummary] = []
+    for r in rows:
+        item = ForecastHorizonSummary.model_validate(r)
+        pts = series[: r.horizon_days]
+        item.net = Decimal(str(r.net_liquidity))
+        if pts:
+            item.min_balance = min(
+                Decimal(str(p["cumulative_balance"] if isinstance(p, dict) else p.cumulative_balance))
+                for p in pts
+            )
+        out.append(item)
+    return out
+
+
 @router.get(
     "",
     response_model=CashForecastResponse,
@@ -45,6 +89,7 @@ def get_forecast(
     return CashForecastResponse(
         **result,
         model_version=model_ver,
+        horizons=_build_in_memory_horizons(result, model_ver),
         accuracy_note=ACCURACY_NOTE,
     )
 
@@ -66,7 +111,7 @@ def refresh_forecast(
     return CashForecastResponse(
         **result,
         model_version=model_ver,
-        horizons=[ForecastHorizonSummary.model_validate(r) for r in rows],
+        horizons=_attach_horizon_metrics(rows, result["series"]),
         accuracy_note=ACCURACY_NOTE,
     )
 
@@ -116,6 +161,6 @@ def get_latest_forecast(
         model_version=row_30.model_version or "forecast_v1",
         assumptions=list(detail.get("assumptions", [])),
         series=series,
-        horizons=[ForecastHorizonSummary.model_validate(r) for r in rows],
+        horizons=_attach_horizon_metrics(rows, series),
         accuracy_note=ACCURACY_NOTE,
     )
