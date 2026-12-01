@@ -22,6 +22,17 @@ CENT = Decimal("0.01")
 HORIZON_DAYS = 30
 TRAILING_OUTFLOW_DAYS = 30
 PIPELINE_LOOKBACK_DAYS = 90
+MIN_SEASONAL_HISTORY_ROWS = 365
+
+
+def _dom_bucket(d: date) -> str:
+    if d.day <= 7:
+        return "1-7"
+    if d.day <= 14:
+        return "8-14"
+    if d.day <= 21:
+        return "15-21"
+    return "22-end"
 
 
 def _decimal(value: Any) -> Decimal:
@@ -171,6 +182,62 @@ def _get_trailing_daily_outflow(
     return _quantize_inr(total_outflow / Decimal(len(rows)))
 
 
+def _get_outflow_calendar_profile(
+    db: Session,
+    company_id: int,
+    as_of: date,
+) -> tuple[Decimal, Optional[dict[str, float]], Optional[dict[int, float]], float, bool]:
+    """Return (trailing_daily_mean, dom_factors, wd_factors, joint_norm, used_seasonal).
+
+    Estimates day-of-month bucket and weekday multiplicative factors strictly from
+    cash_flows <= as_of when >= 365 rows exist; otherwise falls back to flat mean.
+    """
+    trailing_mean = _get_trailing_daily_outflow(db, company_id, as_of)
+    hist_rows = (
+        db.query(CashFlow.date, CashFlow.outflow_actual)
+        .filter(
+            CashFlow.company_id == company_id,
+            CashFlow.date <= as_of,
+        )
+        .all()
+    )
+    if len(hist_rows) < MIN_SEASONAL_HISTORY_ROWS:
+        return trailing_mean, None, None, 1.0, False
+
+    overall_sum = sum(float(r[1] or 0) for r in hist_rows)
+    overall_mean = overall_sum / len(hist_rows)
+    if overall_mean <= 0.0:
+        return trailing_mean, None, None, 1.0, False
+
+    dom_sums: Counter[str] = Counter()
+    dom_cnts: Counter[str] = Counter()
+    wd_sums: Counter[int] = Counter()
+    wd_cnts: Counter[int] = Counter()
+
+    for d, out_val in hist_rows:
+        val = float(out_val or 0)
+        b = _dom_bucket(d)
+        w = d.weekday()
+        dom_sums[b] += val
+        dom_cnts[b] += 1
+        wd_sums[w] += val
+        wd_cnts[w] += 1
+
+    dom_factors = {
+        b: (dom_sums[b] / dom_cnts[b]) / overall_mean if dom_cnts[b] > 0 else 1.0
+        for b in ("1-7", "8-14", "15-21", "22-end")
+    }
+    wd_factors = {
+        w: (wd_sums[w] / wd_cnts[w]) / overall_mean if wd_cnts[w] > 0 else 1.0
+        for w in range(7)
+    }
+
+    # Normalize product so average combined factor over historical days equals 1.0
+    joint_sum = sum(dom_factors[_dom_bucket(d)] * wd_factors[d.weekday()] for d, _ in hist_rows)
+    joint_norm = joint_sum / len(hist_rows) if joint_sum > 0 else 1.0
+    return trailing_mean, dom_factors, wd_factors, joint_norm, True
+
+
 def _get_trailing_daily_issuance(
     db: Session,
     company_id: int,
@@ -218,7 +285,7 @@ def generate_cash_forecast(
         company_id=company_id,
         as_of=as_of_date,
     )
-    daily_outflow = _get_trailing_daily_outflow(
+    daily_outflow, dom_factors, wd_factors, joint_norm, used_seasonal = _get_outflow_calendar_profile(
         db=db,
         company_id=company_id,
         as_of=as_of_date,
@@ -297,7 +364,11 @@ def generate_cash_forecast(
         open_in = _quantize_inr(open_inflow_by_date[d])
         pipe_in = _quantize_inr(pipeline_inflow_by_date[d])
         exp_in = _quantize_inr(open_in + pipe_in)
-        exp_out = daily_outflow
+        if used_seasonal and dom_factors is not None and wd_factors is not None:
+            factor = dom_factors[_dom_bucket(d)] * wd_factors[d.weekday()] / joint_norm
+            exp_out = _quantize_inr(daily_outflow * Decimal(str(factor)))
+        else:
+            exp_out = daily_outflow
         net = _quantize_inr(exp_in - exp_out)
         cumulative = _quantize_inr(cumulative + net)
 
@@ -340,8 +411,11 @@ def generate_cash_forecast(
             else "No cash_flows row <= as_of; opening balance defaulted from business_rules['forecast']['opening_balance']."
         ),
         (
-            f"Daily expected outflow projected as trailing {TRAILING_OUTFLOW_DAYS}-day average "
-            f"of cash_flows.outflow_actual (₹{daily_outflow:,.2f}/day) because no future outflows exist in cash_flows."
+            f"Daily expected outflow projected using empirical day-of-month and weekday seasonal profile "
+            f"applied to trailing {TRAILING_OUTFLOW_DAYS}-day mean (₹{daily_outflow:,.2f}/day)."
+            if used_seasonal
+            else f"WARNING: fewer than {MIN_SEASONAL_HISTORY_ROWS} days of cash_flows <= as_of; "
+            f"falling back to flat trailing {TRAILING_OUTFLOW_DAYS}-day mean outflow (₹{daily_outflow:,.2f}/day)."
         ),
         (
             "Open invoice inflows spread using empirical (settled_date - due_date) distributions for on-time and late "

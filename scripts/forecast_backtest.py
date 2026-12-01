@@ -6,7 +6,6 @@ these 2013-2015 dates are IN-SAMPLE.
 
 from collections import Counter
 from datetime import date, timedelta
-from decimal import Decimal
 from pathlib import Path
 import sys
 
@@ -19,26 +18,7 @@ if str(REPO_ROOT) not in sys.path:
 from app.db.session import SessionLocal
 from app.models.cash_flow import CashFlow
 from app.models.company import Company
-from app.models.invoice import Invoice
-from app.models.payment import Payment
-from app.models.supplier import Supplier
 from app.services.forecast_service import generate_cash_forecast
-
-
-BACKTEST_DATES_12 = [
-    date(2013, 3, 31),
-    date(2013, 5, 31),
-    date(2013, 7, 31),
-    date(2013, 9, 30),
-    date(2013, 11, 30),
-    date(2014, 1, 31),
-    date(2014, 3, 31),
-    date(2014, 6, 30),
-    date(2014, 9, 30),
-    date(2014, 12, 31),
-    date(2015, 1, 31),
-    date(2015, 2, 28),
-]
 
 
 def _month_end_dates_2013_2015() -> list[date]:
@@ -47,12 +27,19 @@ def _month_end_dates_2013_2015() -> list[date]:
         for m in range(1, 13):
             if y == 2015 and m > 3:
                 break
-            if m == 12:
-                d = date(y, 12, 31)
-            else:
-                d = date(y, m + 1, 1) - timedelta(days=1)
+            d = date(y, 12, 31) if m == 12 else date(y, m + 1, 1) - timedelta(days=1)
             if d <= date(2015, 3, 15):
                 dates.append(d)
+    return dates
+
+
+def _weekly_dates_2013_2015() -> list[date]:
+    """Every 7 days from first date with >=12 months history (2013-01-01) to 2015-03-15."""
+    dates = []
+    d = date(2013, 1, 1)
+    while d <= date(2015, 3, 15):
+        dates.append(d)
+        d += timedelta(days=7)
     return dates
 
 
@@ -69,20 +56,6 @@ def _actual_flows(db, company_id: int, start: date, end: date) -> tuple[float, f
     return float(a_in), float(a_out), float(a_net)
 
 
-def _actual_invoice_receipts(db, company_id: int, start: date, end: date) -> float:
-    inv_sum = (
-        db.query(func.coalesce(func.sum(Invoice.invoice_amount), 0))
-        .join(Supplier, Invoice.supplier_id == Supplier.supplier_id)
-        .filter(
-            Supplier.company_id == company_id,
-            Invoice.settled_date >= start,
-            Invoice.settled_date <= end,
-        )
-        .scalar()
-    )
-    return float(inv_sum)
-
-
 def _actual_status(act_7d: float, act_30d: float) -> str:
     if act_7d < 0:
         return "URGENT"
@@ -91,19 +64,22 @@ def _actual_status(act_7d: float, act_30d: float) -> str:
     return "HEALTHY"
 
 
+def _urgent_metrics(pred_is_urgent: list[bool], act_is_urgent: list[bool]) -> tuple[float, float, float]:
+    tp = sum(1 for p, a in zip(pred_is_urgent, act_is_urgent) if p and a)
+    fp = sum(1 for p, a in zip(pred_is_urgent, act_is_urgent) if p and not a)
+    fn = sum(1 for p, a in zip(pred_is_urgent, act_is_urgent) if not p and a)
+    acc = sum(1 for p, a in zip(pred_is_urgent, act_is_urgent) if p == a) / len(act_is_urgent)
+    prec = tp / (tp + fp) if (tp + fp) > 0 else 0.0
+    rec = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+    return prec, rec, acc
+
+
 def run_eval(db, company_id: int, dates: list[date], label: str) -> None:
     print(f"\n=== {label} ({len(dates)} dates) [NOTE: payment_risk_v1 is IN-SAMPLE] ===")
-    print(
-        f"{'as_of':<10} | {'p_in_7':>10} | {'a_in_7':>10} | {'p_out_7':>10} | {'a_out_7':>10} | "
-        f"{'p_in_30':>10} | {'a_in_30':>10} | {'p_out_30':>10} | {'a_out_30':>10} | "
-        f"{'inv_30':>10} | {'pred_st':<7} | {'act_st':<7}"
-    )
-    print("-" * 145)
 
     p7_list, a7_list, p30_list, a30_list = [], [], [], []
     pin7_list, ain7_list, pout7_list, aout7_list = [], [], [], []
-    pin30_list, ain30_list, pout30_list, aout30_list = [], [], [], []
-    inv30_list = []
+    pin30_list, ain30_list = [], []
     b_trail7, b_trail30 = [], []
     pred_statuses = Counter()
     act_statuses = Counter()
@@ -114,15 +90,11 @@ def run_eval(db, company_id: int, dates: list[date], label: str) -> None:
         p_in7 = float(sum(d["expected_inflow"] for d in res["series"][:7]))
         p_out7 = float(sum(d["expected_outflow"] for d in res["series"][:7]))
         p_in30 = float(sum(d["expected_inflow"] for d in res["series"]))
-        p_out30 = float(sum(d["expected_outflow"] for d in res["series"]))
         p7 = float(res["net_7d"])
         p30 = float(res["net_30d"])
 
         a_in7, a_out7, a7 = _actual_flows(db, company_id, as_of + timedelta(days=1), as_of + timedelta(days=7))
-        a_in30, a_out30, a30 = _actual_flows(db, company_id, as_of + timedelta(days=1), as_of + timedelta(days=30))
-        inv_30 = _actual_invoice_receipts(db, company_id, as_of + timedelta(days=1), as_of + timedelta(days=30))
-
-        # Naive trailing baselines (strictly <= as_of)
+        a_in30, _, a30 = _actual_flows(db, company_id, as_of + timedelta(days=1), as_of + timedelta(days=30))
         _, _, t7 = _actual_flows(db, company_id, as_of - timedelta(days=6), as_of)
         _, _, t30 = _actual_flows(db, company_id, as_of - timedelta(days=29), as_of)
 
@@ -134,51 +106,44 @@ def run_eval(db, company_id: int, dates: list[date], label: str) -> None:
 
         p7_list.append(p7); a7_list.append(a7)
         p30_list.append(p30); a30_list.append(a30)
-        pin7_list.append(p_in7); ain7_list.append(a_in7); pout7_list.append(p_out7); aout7_list.append(a_out7)
-        pin30_list.append(p_in30); ain30_list.append(a_in30); pout30_list.append(p_out30); aout30_list.append(a_out30)
-        inv30_list.append(inv_30)
+        pin7_list.append(p_in7); ain7_list.append(a_in7)
+        pout7_list.append(p_out7); aout7_list.append(a_out7)
+        pin30_list.append(p_in30); ain30_list.append(a_in30)
         b_trail7.append(t7); b_trail30.append(t30)
-
-        print(
-            f"{as_of.isoformat()} | {p_in7:10,.0f} | {a_in7:10,.0f} | {p_out7:10,.0f} | {a_out7:10,.0f} | "
-            f"{p_in30:10,.0f} | {a_in30:10,.0f} | {p_out30:10,.0f} | {a_out30:10,.0f} | "
-            f"{inv_30:10,.0f} | {p_st:<7} | {a_st:<7}"
-        )
 
     n = len(dates)
     mae7 = sum(abs(p - a) for p, a in zip(p7_list, a7_list)) / n
     mae30 = sum(abs(p - a) for p, a in zip(p30_list, a30_list)) / n
+    out7_mae = sum(abs(p - a) for p, a in zip(pout7_list, aout7_list)) / n
     mean_abs_a7 = sum(abs(a) for a in a7_list) / n
     mean_abs_a30 = sum(abs(a) for a in a30_list) / n
 
     b_trail_mae7 = sum(abs(b - a) for b, a in zip(b_trail7, a7_list)) / n
     b_trail_mae30 = sum(abs(b - a) for b, a in zip(b_trail30, a30_list)) / n
-    b_zero_mae7 = mean_abs_a7
-    b_zero_mae30 = mean_abs_a30
 
     sign7 = sum((p >= 0) == (a >= 0) for p, a in zip(p7_list, a7_list))
     sign30 = sum((p >= 0) == (a >= 0) for p, a in zip(p30_list, a30_list))
 
-    print("-" * 145)
-    print(f"Inflow 7d  mean pred={sum(pin7_list)/n:,.0f} vs actual={sum(ain7_list)/n:,.0f} | bias={(sum(pin7_list)-sum(ain7_list))/n:,.0f}")
-    print(f"Outflow 7d mean pred={sum(pout7_list)/n:,.0f} vs actual={sum(aout7_list)/n:,.0f} | bias={(sum(pout7_list)-sum(aout7_list))/n:,.0f}")
-    print(f"Inflow 30d mean pred={sum(pin30_list)/n:,.0f} vs actual={sum(ain30_list)/n:,.0f} | bias={(sum(pin30_list)-sum(ain30_list))/n:,.0f}")
-    print(f"Outflow 30d mean pred={sum(pout30_list)/n:,.0f} vs actual={sum(aout30_list)/n:,.0f} | bias={(sum(pout30_list)-sum(aout30_list))/n:,.0f}")
-    print(f"Scale reconciliation (30d): sum(settled_invoices)={sum(inv30_list):,.0f}, sum(cash_flows_inflow)={sum(ain30_list):,.0f}, ratio={sum(inv30_list)/sum(ain30_list):.4f}")
-    print(f"Net 7d  bias={(sum(p7_list)-sum(a7_list))/n:,.0f} | MAE=₹{mae7:,.0f} ({mae7/mean_abs_a7*100:.1f}% of mean |actual|) | sign_agree={sign7}/{n}")
-    print(f"Net 30d bias={(sum(p30_list)-sum(a30_list))/n:,.0f} | MAE=₹{mae30:,.0f} ({mae30/mean_abs_a30*100:.1f}% of mean |actual|) | sign_agree={sign30}/{n}")
-    print(f"Baselines 7d  MAE: trailing={b_trail_mae7:,.0f}, zero={b_zero_mae7:,.0f} | forecast={mae7:,.0f}")
-    print(f"Baselines 30d MAE: trailing={b_trail_mae30:,.0f}, zero={b_zero_mae30:,.0f} | forecast={mae30:,.0f}")
+    print(f"Inflow 7d bias:  {(sum(pin7_list)-sum(ain7_list))/n:+,.0f} | Inflow 30d bias: {(sum(pin30_list)-sum(ain30_list))/n:+,.0f}")
+    print(f"Outflow 7d bias: {(sum(pout7_list)-sum(aout7_list))/n:+,.0f} | Outflow 7d MAE: ₹{out7_mae:,.0f}")
+    print(f"Net 7d  bias: {(sum(p7_list)-sum(a7_list))/n:+,.0f} | MAE: ₹{mae7:,.0f} ({mae7/mean_abs_a7*100:.1f}% of mean |actual|) | sign_agree={sign7}/{n}")
+    print(f"Net 30d bias: {(sum(p30_list)-sum(a30_list))/n:+,.0f} | MAE: ₹{mae30:,.0f} ({mae30/mean_abs_a30*100:.1f}% of mean |actual|) | sign_agree={sign30}/{n}")
+    print(f"MAE 7d  (forecast / trailing / zero): ₹{mae7:,.0f} / ₹{b_trail_mae7:,.0f} / ₹{mean_abs_a7:,.0f}")
+    print(f"MAE 30d (forecast / trailing / zero): ₹{mae30:,.0f} / ₹{b_trail_mae30:,.0f} / ₹{mean_abs_a30:,.0f}")
     print(f"Predicted status: {dict(pred_statuses)} | Actual status: {dict(act_statuses)}")
-    print("Confusion (pred, actual):", dict(confusion))
+    print(f"Confusion (pred, actual): {dict(confusion)}")
 
-    tp = confusion[("URGENT", "URGENT")]
-    fp = confusion[("URGENT", "WATCH")] + confusion[("URGENT", "HEALTHY")]
-    fn = confusion[("WATCH", "URGENT")] + confusion[("HEALTHY", "URGENT")]
-    prec = tp / (tp + fp) if (tp + fp) > 0 else 0.0
-    rec = tp / (tp + fn) if (tp + fn) > 0 else 0.0
-    acc = sum(1 for (ps, ac), cnt in confusion.items() if (ps == "URGENT") == (ac == "URGENT") for _ in range(cnt)) / n
-    print(f"URGENT precision={prec:.3f} ({tp}/{tp+fp}), recall={rec:.3f} ({tp}/{tp+fn}), URGENT/not-URGENT accuracy={acc:.3f} ({int(round(acc*n))}/{n})")
+    act_urg = [a < 0 for a in a7_list]
+    pred_urg = [p < 0 for p in p7_list]
+    trail_urg = [t < 0 for t in b_trail7]
+    for name, flags in [
+        ("Forecast", pred_urg),
+        ("Always-URGENT", [True] * n),
+        ("Always-HEALTHY", [False] * n),
+        ("Trailing 7d < 0", trail_urg),
+    ]:
+        pr, rc, ac = _urgent_metrics(flags, act_urg)
+        print(f"  {name:<16} -> URGENT precision={pr:.3f}, recall={rc:.3f}, URGENT/not-URGENT acc={ac:.3f}")
 
 
 def main() -> None:
@@ -187,8 +152,8 @@ def main() -> None:
         company = db.query(Company).first()
         if not company:
             raise RuntimeError("No company found in database.")
-        print("payments table rows:", db.query(func.count(Payment.payment_id)).scalar())
-        run_eval(db, company.id, _month_end_dates_2013_2015(), "EMPIRICAL SURVIVAL + PIPELINE - 26 MONTH-ENDS")
+        run_eval(db, company.id, _weekly_dates_2013_2015(), "WEEKLY DATES (2013-01-01 to 2015-03-15)")
+        run_eval(db, company.id, _month_end_dates_2013_2015(), "26 MONTH-END DATES")
     finally:
         db.close()
 
