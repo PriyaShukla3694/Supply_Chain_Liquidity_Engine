@@ -27,6 +27,7 @@ AS_OF = date(2025, 3, 15)
 @pytest.fixture
 def forecast_api_setup(monkeypatch):
     monkeypatch.setattr(settings, "REFERENCE_DATE", AS_OF)
+    monkeypatch.setattr(settings, "BUSINESS_AS_OF_DATE", AS_OF)
     monkeypatch.setattr(forecast_service, "_predict_invoice_late_prob", lambda db, inv_id: 0.20)
 
     engine = create_engine(

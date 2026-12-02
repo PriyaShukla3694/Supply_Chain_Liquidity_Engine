@@ -741,6 +741,33 @@ export async function rejectDiscountOffer(
     return response.json();
 }
 
+export async function rejectDiscountRecommendation(
+    token: string,
+    payload: { invoice_id: number; buyer_id: string; reason: string }
+): Promise<DiscountOfferResponse> {
+    const response = await authFetch(
+        `${API_BASE_URL}/discounts/recommendations/reject`,
+        token,
+        {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                invoice_id: payload.invoice_id,
+                buyer_id: payload.buyer_id,
+                reason: payload.reason.trim(),
+            }),
+        }
+    );
+    if (!response.ok) {
+        const errorMsg = await getErrorMessage(
+            response,
+            "Unable to reject discount recommendation."
+        );
+        throw new ApiError(response.status, errorMsg, errorMsg);
+    }
+    return response.json();
+}
+
 // ---------- RAG API ----------
 export interface RagCitation {
     index: number;

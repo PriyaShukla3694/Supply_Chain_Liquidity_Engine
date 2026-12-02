@@ -2,7 +2,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class DiscountOfferCreate(BaseModel):
@@ -18,6 +18,21 @@ class DiscountOfferReject(BaseModel):
     """Optional payload when rejecting a discount offer."""
 
     reason: Optional[str] = None
+
+
+class DiscountRecommendationReject(BaseModel):
+    """Payload required to reject a discount recommendation directly."""
+
+    invoice_id: int
+    buyer_id: str
+    reason: str = Field(..., min_length=1)
+
+    @field_validator("reason")
+    @classmethod
+    def reason_must_not_be_blank(cls, v: str) -> str:
+        if not v or not v.strip():
+            raise ValueError("Reason is required")
+        return v.strip()
 
 
 class DiscountOfferResponse(BaseModel):

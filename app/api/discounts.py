@@ -6,9 +6,19 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_db, require_roles
 from app.models.user import User
 from app.schemas.discount import DiscountRecommendationsResponse
-from app.schemas.discount_offer import DiscountOfferCreate, DiscountOfferReject, DiscountOfferResponse
+from app.schemas.discount_offer import (
+    DiscountOfferCreate,
+    DiscountOfferReject,
+    DiscountOfferResponse,
+    DiscountRecommendationReject,
+)
 from app.services.discount_optimizer import generate_discount_recommendations
-from app.services.discount_offer_service import create_discount_offer, approve_discount_offer, reject_discount_offer
+from app.services.discount_offer_service import (
+    approve_discount_offer,
+    create_discount_offer,
+    reject_discount_offer,
+    reject_discount_recommendation,
+)
 
 router = APIRouter(prefix="/discounts", tags=["Discounts"])
 
@@ -131,6 +141,36 @@ def reject_offer(
             offer_id=offer_id,
             user_id=current_user.id,
             reason=payload.reason if payload else None,
+        )
+    except ValueError as exc:
+        _raise_for_offer_error(exc)
+    return offer
+
+
+@router.post(
+    "/recommendations/reject",
+    response_model=DiscountOfferResponse,
+    summary="Reject Discount Recommendation",
+    description="Record a human rejection of a discount recommendation without creating an active offer.",
+)
+def reject_recommendation(
+    payload: DiscountRecommendationReject,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin", "finance_manager")),
+):
+    if current_user.company_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="User is not associated with a company.",
+        )
+    try:
+        offer = reject_discount_recommendation(
+            db=db,
+            company_id=current_user.company_id,
+            invoice_id=payload.invoice_id,
+            buyer_id=payload.buyer_id,
+            user_id=current_user.id,
+            reason=payload.reason,
         )
     except ValueError as exc:
         _raise_for_offer_error(exc)

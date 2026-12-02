@@ -376,3 +376,117 @@ def reject_discount_offer(
     db.commit()
     db.refresh(offer)
     return offer
+
+
+def reject_discount_recommendation(
+    db: Session,
+    company_id: int,
+    invoice_id: int,
+    buyer_id: str,
+    user_id: int,
+    reason: str,
+) -> DiscountOffer:
+    """Record a human rejection of a recommendation directly as status='rejected'.
+
+    Never passes through 'offered', does not count toward weekly allocation,
+    and does not trigger the 14-day buyer cooldown.
+    """
+    invoice = db.query(Invoice).filter(Invoice.invoice_id == invoice_id).first()
+    if not invoice:
+        raise ValueError(f"Invoice {invoice_id} not found")
+
+    supplier = db.query(Supplier).filter(Supplier.supplier_id == invoice.supplier_id).first()
+    if not supplier or supplier.company_id != company_id:
+        raise ValueError(f"Invoice {invoice_id} not found")
+
+    buyer = db.query(Buyer).filter(Buyer.buyer_id == buyer_id).first()
+    if not buyer:
+        raise ValueError(f"Buyer {buyer_id} not found")
+
+    today = business_today()
+    tier_rules = get_business_rule(db, "tier_max_discounts") or {}
+    approval_rules = get_business_rule(db, "human_approval_thresholds") or {}
+    optimizer_rules = get_business_rule(db, "optimizer") or {}
+    delay_cost_factor = _decimal(optimizer_rules.get("delay_cost_factor"))
+    p_accept_scale = _decimal(optimizer_rules.get("p_accept_scale"))
+
+    urgent = _get_company_urgency(db, company_id, today)
+    tier_cap = _get_tier_cap(buyer.tier or "", urgent, tier_rules)
+
+    p_late = _predict_invoice_late_prob(db, invoice_id)
+    ebv_result = None
+    if p_late is not None and tier_cap > 0:
+        responsiveness = _decimal(getattr(buyer, "discount_responsiveness", 0))
+        ebv_result = score_invoice_ebv(
+            invoice_amount=_decimal(invoice.invoice_amount),
+            p_late=p_late,
+            responsiveness=responsiveness,
+            tier_cap=tier_cap,
+            delay_cost_factor=delay_cost_factor,
+            p_accept_scale=p_accept_scale,
+        )
+
+    if ebv_result is not None:
+        rate = ebv_result["rate"]
+    elif tier_cap > 0:
+        rate = (tier_cap / Decimal("0.005")).to_integral_value(rounding=ROUND_HALF_UP) * Decimal("0.005")
+        rate = min(rate, tier_cap)
+    else:
+        rate = Decimal("0.0000")
+
+    amounts = calculate_discount_amounts(invoice_amount_inr=invoice.invoice_amount, discount_rate=rate)
+    discount_amount = amounts["discount_amount"]
+    requires_approval = is_human_approval_required(
+        invoice_amount_inr=invoice.invoice_amount,
+        discount_amount_inr=discount_amount,
+        max_discount_thresh=approval_rules.get("max_discount_amount"),
+        max_invoice_thresh=approval_rules.get("max_invoice_amount"),
+    )
+
+    offer = DiscountOffer(
+        offer_id=_generate_offer_id(invoice_id),
+        invoice_id=invoice_id,
+        buyer_id=buyer_id,
+        offer_date=today,
+        deadline_date=today + timedelta(days=7),
+        invoice_amount=amounts["invoice_amount"],
+        offered_rate_pct=rate,
+        discount_amount=discount_amount,
+        net_payable_if_accepted=amounts["net_payable_if_accepted"],
+        days_accelerated=0,
+        status="rejected",
+        recommended_by="optimizer",
+        requires_approval=requires_approval,
+        data_origin="api",
+        recommendation_payload={
+            "invoice_id": invoice_id,
+            "buyer_id": buyer_id,
+            "offered_rate_pct": str(rate),
+            "discount_amount": str(discount_amount),
+            "net_payable_if_accepted": str(amounts["net_payable_if_accepted"]),
+            "requires_approval": requires_approval,
+            "p_late": p_late,
+            "on_time_probability": (1.0 - p_late) if p_late is not None else None,
+            "expected_benefit": str(ebv_result["expected_benefit"]) if ebv_result else None,
+            "discount_cost": str(ebv_result["discount_cost"]) if ebv_result else None,
+            "ebv": str(ebv_result["ebv"]) if ebv_result else None,
+            "p_accept": str(ebv_result["p_accept"]) if ebv_result else None,
+            "delay_cost_factor_used": str(delay_cost_factor) if ebv_result else None,
+            "reason": reason,
+        },
+    )
+    now = datetime.now(timezone.utc)
+    db.add(offer)
+    _log_discount_audit(
+        db=db,
+        user_id=user_id,
+        action="DISCOUNT_OFFER_REJECTED",
+        offer=offer,
+        old_status=None,
+        new_status="rejected",
+        timestamp=now,
+        reason=reason,
+    )
+    db.commit()
+    db.refresh(offer)
+    return offer
