@@ -19,6 +19,7 @@ import {
     createDiscountOffer,
     getDiscountRecommendations,
     rejectDiscountOffer,
+    rejectDiscountRecommendation,
     type DiscountRecommendation,
     type DiscountRecommendationsResponse,
 } from "../api";
@@ -43,9 +44,7 @@ export default function Discounts() {
     const [excludedOpen, setExcludedOpen] = useState(false);
     const [rejectTarget, setRejectTarget] = useState<DiscountRecommendation | null>(null);
     const [rejectReason, setRejectReason] = useState("");
-
-    // Keep a created offer ID if approval/rejection needs to be retried.
-    const [createdOfferIds, setCreatedOfferIds] = useState<Record<number, string>>({});
+    const [rejectedInvoiceIds, setRejectedInvoiceIds] = useState<Record<number, boolean>>({});
 
     const role = (localStorage.getItem("role") || "").toLowerCase();
     const canManageOffers = role === "admin" || role === "finance_manager";
@@ -89,8 +88,9 @@ export default function Discounts() {
     const handleOfferAction = async (
         invoiceId: number,
         buyerId: string,
-        action: "approve" | "reject",
-        reason?: string
+        action: "send" | "approve" | "reject",
+        reason?: string,
+        requiresApproval = true
     ) => {
         const token = localStorage.getItem("access_token");
         if (!token) {
@@ -102,35 +102,44 @@ export default function Discounts() {
         setToast(null);
 
         try {
-            let offerId = createdOfferIds[invoiceId];
-            if (!offerId) {
+            if (action === "reject" && !requiresApproval) {
+                await rejectDiscountRecommendation(token, {
+                    invoice_id: invoiceId,
+                    buyer_id: buyerId,
+                    reason: (reason || "").trim(),
+                });
+                setRejectedInvoiceIds((prev) => ({ ...prev, [invoiceId]: true }));
+                setToast({
+                    type: "success",
+                    message: `Discount recommendation for Invoice #${invoiceId} rejected.`,
+                });
+            } else {
                 const createdOffer = await createDiscountOffer(token, {
                     invoice_id: invoiceId,
                     buyer_id: buyerId,
                 });
-                offerId = createdOffer.offer_id;
-                setCreatedOfferIds((prev) => ({ ...prev, [invoiceId]: offerId }));
-            }
+                const offerId = createdOffer.offer_id;
 
-            if (action === "approve") {
-                await approveDiscountOffer(token, offerId);
-                setToast({
-                    type: "success",
-                    message: `Discount offer for Invoice #${invoiceId} approved.`,
-                });
-            } else {
-                await rejectDiscountOffer(token, offerId, reason);
-                setToast({
-                    type: "success",
-                    message: `Discount offer for Invoice #${invoiceId} rejected.`,
-                });
+                if (action === "send") {
+                    setToast({
+                        type: "success",
+                        message: "Offer sent",
+                    });
+                } else if (action === "approve") {
+                    await approveDiscountOffer(token, offerId);
+                    setToast({
+                        type: "success",
+                        message: `Discount offer for Invoice #${invoiceId} approved.`,
+                    });
+                } else {
+                    await rejectDiscountOffer(token, offerId, reason);
+                    setRejectedInvoiceIds((prev) => ({ ...prev, [invoiceId]: true }));
+                    setToast({
+                        type: "success",
+                        message: `Discount offer for Invoice #${invoiceId} rejected.`,
+                    });
+                }
             }
-
-            setCreatedOfferIds((prev) => {
-                const updated = { ...prev };
-                delete updated[invoiceId];
-                return updated;
-            });
 
             await loadRecommendations();
         } catch (err) {
@@ -146,11 +155,20 @@ export default function Discounts() {
 
     const submitReject = async () => {
         if (!rejectTarget) return;
+        if (!rejectTarget.requires_approval && !rejectReason.trim()) {
+            return;
+        }
         const target = rejectTarget;
         const reason = rejectReason;
         setRejectTarget(null);
         setRejectReason("");
-        await handleOfferAction(target.invoice_id, target.buyer_id, "reject", reason);
+        await handleOfferAction(
+            target.invoice_id,
+            target.buyer_id,
+            "reject",
+            reason,
+            target.requires_approval
+        );
     };
 
     const colCount = canManageOffers ? 12 : 11;
@@ -340,36 +358,62 @@ export default function Discounts() {
                             </div>
 
                             <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                                <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
-                                    Urgency Status
-                                    <ShieldAlert
-                                        className={`h-4 w-4 ${
-                                            data.is_urgent ? "text-amber-600" : "text-emerald-600"
-                                        }`}
-                                    />
-                                </div>
-                                <div className="mt-3 flex items-center gap-2">
-                                    <span
-                                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-bold ${
-                                            data.is_urgent
-                                                ? "bg-amber-100 text-amber-800"
-                                                : "bg-emerald-100 text-emerald-800"
-                                        }`}
-                                    >
-                                        {data.is_urgent ? "URGENT" : "HEALTHY"}
-                                    </span>
-                                </div>
-                                <div className="mt-1.5 text-xs text-slate-500">
-                                    Source: {data.urgency_source === "none" ? "Default (no forecast)" : "Forecast"}
-                                </div>
+                                {(() => {
+                                    const effectiveStatus =
+                                        data.liquidity?.effective_status ??
+                                        (data.is_urgent ? "URGENT" : "HEALTHY");
+                                    const urgencySource =
+                                        data.liquidity?.urgency_source ?? data.urgency_source;
+                                    const badgeClass =
+                                        effectiveStatus === "URGENT"
+                                            ? "bg-red-100 text-red-800"
+                                            : effectiveStatus === "WATCH"
+                                              ? "bg-amber-100 text-amber-800"
+                                              : "bg-emerald-100 text-emerald-800";
+                                    const iconClass =
+                                        effectiveStatus === "URGENT"
+                                            ? "text-red-600"
+                                            : effectiveStatus === "WATCH"
+                                              ? "text-amber-600"
+                                              : "text-emerald-600";
+                                    return (
+                                        <>
+                                            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                                Urgency Status
+                                                <ShieldAlert className={`h-4 w-4 ${iconClass}`} />
+                                            </div>
+                                            <div className="mt-3 flex flex-wrap items-center gap-2">
+                                                <span
+                                                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-sm font-bold ${badgeClass}`}
+                                                >
+                                                    {effectiveStatus}
+                                                </span>
+                                                {data.liquidity?.override_active && (
+                                                    <span className="text-xs text-slate-600">
+                                                        Forecast: <strong>{data.liquidity.forecast_status}</strong>
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <div className="mt-1.5 text-xs text-slate-500">
+                                                Source: <strong className="text-slate-700">{urgencySource}</strong>
+                                            </div>
+                                        </>
+                                    );
+                                })()}
                             </div>
                         </div>
 
                         {/* Recommendations Table */}
                         <section className="mb-8">
+                            {(() => {
+                                const visibleRecommendations = data.recommendations.filter(
+                                    (r) => !rejectedInvoiceIds[r.invoice_id]
+                                );
+                                return (
+                                    <>
                             <div className="mb-3 flex items-center justify-between">
                                 <h2 className="text-lg font-semibold text-slate-900">
-                                    Recommended Discounts ({data.recommendations.length})
+                                    Recommended Discounts ({visibleRecommendations.length})
                                 </h2>
                             </div>
 
@@ -392,7 +436,7 @@ export default function Discounts() {
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-slate-200">
-                                        {data.recommendations.map((item) => {
+                                        {visibleRecommendations.map((item) => {
                                             const isExpanded = Boolean(expandedRows[item.invoice_id]);
                                             const isProcessing = actionLoadingId === item.invoice_id;
                                             const reasons = item.reasons || [];
@@ -463,14 +507,18 @@ export default function Discounts() {
                                                                             void handleOfferAction(
                                                                                 item.invoice_id,
                                                                                 item.buyer_id,
-                                                                                "approve"
+                                                                                item.requires_approval ? "approve" : "send"
                                                                             )
                                                                         }
                                                                         disabled={actionLoadingId !== null}
                                                                         className="inline-flex items-center gap-1 rounded-md bg-blue-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
                                                                     >
                                                                         <Check className="h-3.5 w-3.5" />
-                                                                        {isProcessing ? "..." : "Approve"}
+                                                                        {isProcessing
+                                                                            ? "..."
+                                                                            : item.requires_approval
+                                                                              ? "Approve"
+                                                                              : "Send offer"}
                                                                     </button>
                                                                     <button
                                                                         onClick={() => {
@@ -548,12 +596,15 @@ export default function Discounts() {
                                     </tbody>
                                 </table>
 
-                                {data.recommendations.length === 0 && (
+                                {visibleRecommendations.length === 0 && (
                                     <div className="p-10 text-center text-sm text-slate-500">
                                         No eligible discount recommendations for this period.
                                     </div>
                                 )}
                             </div>
+                                    </>
+                                );
+                            })()}
                         </section>
 
                         {/* Collapsed Excluded Invoices Section */}
@@ -621,7 +672,8 @@ export default function Discounts() {
                             Reject Discount Offer — Invoice #{rejectTarget.invoice_id}
                         </h3>
                         <p className="mt-1 text-sm text-slate-500">
-                            Provide a reason for rejecting this recommendation (recorded in audit logs).
+                            Provide a reason for rejecting this recommendation (recorded in audit logs
+                            {!rejectTarget.requires_approval ? "; required" : ""}).
                         </p>
                         <textarea
                             value={rejectReason}
@@ -643,8 +695,9 @@ export default function Discounts() {
                             </button>
                             <button
                                 type="button"
+                                disabled={!rejectTarget.requires_approval && !rejectReason.trim()}
                                 onClick={() => void submitReject()}
-                                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
+                                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 Confirm Reject
                             </button>

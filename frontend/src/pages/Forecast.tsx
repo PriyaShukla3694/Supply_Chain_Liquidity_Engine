@@ -384,14 +384,27 @@ export default function Forecast() {
                                     </div>
                                 </div>
                                 <div className="rounded-lg border border-slate-200 bg-white p-4">
-                                    <div className="text-xs text-slate-500">Liquidity Buffer Gap</div>
-                                    <div
-                                        className={`mt-1 text-lg font-bold tabular-nums ${
-                                            Number(data.buffer_gap) < 0 ? "text-amber-700" : "text-emerald-700"
-                                        }`}
-                                    >
-                                        {formatINR(data.buffer_gap)}
-                                    </div>
+                                    <div className="text-xs text-slate-500">Projected buffer shortfall</div>
+                                    {(() => {
+                                        const shortfall = Math.max(
+                                            0,
+                                            Number(data.min_cash_buffer) - Number(data.min_balance_30d)
+                                        );
+                                        return (
+                                            <>
+                                                <div
+                                                    className={`mt-1 text-lg font-bold tabular-nums ${
+                                                        shortfall > 0 ? "text-amber-700" : "text-emerald-700"
+                                                    }`}
+                                                >
+                                                    {formatINR(shortfall)}
+                                                </div>
+                                                <div className="mt-1 text-[11px] text-slate-500 tabular-nums">
+                                                    Opening vs. buffer: {formatINR(data.buffer_gap)}
+                                                </div>
+                                            </>
+                                        );
+                                    })()}
                                 </div>
                             </div>
                         </div>

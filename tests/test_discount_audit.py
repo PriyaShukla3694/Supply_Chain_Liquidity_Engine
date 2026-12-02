@@ -8,6 +8,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.clock import business_today
+from app.core.business_rules import set_business_rule
 from app.core.security import create_access_token, get_password_hash
 from app.db.session import Base, get_db
 from app.main import app
@@ -314,4 +315,166 @@ def test_analyst_role_gets_403_and_writes_no_audit(discount_audit_setup):
     assert r_approve.status_code == 403
     assert r_reject.status_code == 403
     assert s["db"].query(AuditLog).count() == 0
+
+
+def test_auto_eligible_send_offer_path_and_audit_row(discount_audit_setup):
+    """Auto-eligible 'Send offer' path creates status='offered' with DISCOUNT_OFFER_CREATED audit row."""
+    s = discount_audit_setup
+    set_business_rule(
+        s["db"],
+        "human_approval_thresholds",
+        {"max_discount_amount": 5000, "max_invoice_amount": 500000},
+    )
+    resp = s["client"].post(
+        "/discounts/offers",
+        json={"invoice_id": 1002, "buyer_id": "BUY-2"},
+        headers=s["finance_headers"],
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["requires_approval"] is False
+    assert body["status"] == "offered"
+
+    audits = s["db"].query(AuditLog).filter(AuditLog.entity_id == body["offer_id"]).all()
+    assert len(audits) == 1
+    assert audits[0].action == "DISCOUNT_OFFER_CREATED"
+    assert audits[0].payload["old_status"] is None
+    assert audits[0].payload["new_status"] == "offered"
+
+    # Backend rejects calling /approve on an auto-eligible offer
+    approve_resp = s["client"].put(
+        f"/discounts/offers/{body['offer_id']}/approve",
+        headers=s["finance_headers"],
+    )
+    assert approve_resp.status_code == 400
+    assert "Only offers in 'recommended' status can be approved" in approve_resp.json()["detail"]
+
+    # Backend currently refuses /reject on status='offered' (only 'recommended' allowed)
+    reject_resp = s["client"].put(
+        f"/discounts/offers/{body['offer_id']}/reject",
+        json={"reason": "Withdrawn"},
+        headers=s["finance_headers"],
+    )
+    assert reject_resp.status_code == 400
+    assert "recommended" in reject_resp.json()["detail"]
+    assert s["db"].query(AuditLog).filter(AuditLog.entity_id == body["offer_id"]).count() == 1
+
+
+def test_reject_recommendation_direct_endpoint(discount_audit_setup):
+    """POST /discounts/recommendations/reject records status='rejected' without passing through 'offered'."""
+    from app.models.discount_offer import DiscountOffer
+    from app.services.discount_optimizer import (
+        _get_cooldown_buyers,
+        _get_existing_weekly_allocation,
+        _week_bounds,
+    )
+    from app.services.buyer_scoring import business_today
+
+    s = discount_audit_setup
+    db = s["db"]
+    set_business_rule(
+        db,
+        "human_approval_thresholds",
+        {"max_discount_amount": 5000, "max_invoice_amount": 500000},
+    )
+
+    # RBAC: unauthenticated 401, analyst 403, blank reason 422
+    assert (
+        s["client"]
+        .post(
+            "/discounts/recommendations/reject",
+            json={"invoice_id": 1002, "buyer_id": "BUY-2", "reason": "No margin"},
+        )
+        .status_code
+        == 401
+    )
+    assert (
+        s["client"]
+        .post(
+            "/discounts/recommendations/reject",
+            json={"invoice_id": 1002, "buyer_id": "BUY-2", "reason": "No margin"},
+            headers=s["analyst_headers"],
+        )
+        .status_code
+        == 403
+    )
+    assert (
+        s["client"]
+        .post(
+            "/discounts/recommendations/reject",
+            json={"invoice_id": 1002, "buyer_id": "BUY-2", "reason": "   "},
+            headers=s["finance_headers"],
+        )
+        .status_code
+        == 422
+    )
+
+    today = business_today()
+    week_start, week_end = _week_bounds(today)
+    alloc_before = _get_existing_weekly_allocation(db, 1, week_start, week_end)
+
+    # Happy path on auto-eligible invoice 1002
+    resp = s["client"].post(
+        "/discounts/recommendations/reject",
+        json={"invoice_id": 1002, "buyer_id": "BUY-2", "reason": "Margin too tight"},
+        headers=s["finance_headers"],
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["requires_approval"] is False
+    assert body["status"] == "rejected"
+    assert body["recommendation_payload"]["reason"] == "Margin too tight"
+
+    # Regression: no 'offered' row was left behind for invoice 1002
+    offered_rows = (
+        db.query(DiscountOffer)
+        .filter(DiscountOffer.invoice_id == 1002, DiscountOffer.status == "offered")
+        .all()
+    )
+    assert offered_rows == []
+
+    # Single DISCOUNT_OFFER_REJECTED audit row
+    audits = db.query(AuditLog).filter(AuditLog.entity_id == body["offer_id"]).all()
+    assert len(audits) == 1
+    assert audits[0].action == "DISCOUNT_OFFER_REJECTED"
+    assert audits[0].user_id == s["finance_user"].id
+    assert audits[0].payload["old_status"] is None
+    assert audits[0].payload["new_status"] == "rejected"
+    assert audits[0].payload["reason"] == "Margin too tight"
+
+    # Weekly allocation unchanged and buyer cooldown NOT triggered
+    assert _get_existing_weekly_allocation(db, 1, week_start, week_end) == alloc_before
+    assert "BUY-2" not in _get_cooldown_buyers(db, 1, today, 14)
+
+    # Company isolation: invoice from company 2 returns 404
+    c2 = Company(id=2, name="Other Co", industry="Retail")
+    sup2 = Supplier(supplier_id="SUP-2", name="Supplier Two", company_id=2, is_active=True)
+    buy2 = Buyer(
+        buyer_id="BUY-C2",
+        country_code="IN",
+        primary_supplier_id="SUP-2",
+        credit_limit=Decimal("1000000.00"),
+        tier="A",
+    )
+    inv2 = Invoice(
+        invoice_id=2001,
+        supplier_id="SUP-2",
+        buyer_id="BUY-C2",
+        invoice_amount=Decimal("80000.00"),
+        invoice_date=today - timedelta(days=2),
+        due_date=today + timedelta(days=25),
+        invoice_status="open",
+        disputed=False,
+    )
+    db.add_all([c2, sup2, buy2, inv2])
+    db.commit()
+
+    iso_resp = s["client"].post(
+        "/discounts/recommendations/reject",
+        json={"invoice_id": 2001, "buyer_id": "BUY-C2", "reason": "Cross-tenant"},
+        headers=s["finance_headers"],
+    )
+    assert iso_resp.status_code == 404
+
+
 

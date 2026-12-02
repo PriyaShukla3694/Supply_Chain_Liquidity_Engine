@@ -24,6 +24,7 @@ AS_OF = date(2025, 3, 15)
 @pytest.fixture
 def fc_db(monkeypatch):
     monkeypatch.setattr(settings, "REFERENCE_DATE", AS_OF)
+    monkeypatch.setattr(settings, "BUSINESS_AS_OF_DATE", AS_OF)
 
     engine = create_engine(
         "sqlite:///:memory:",
