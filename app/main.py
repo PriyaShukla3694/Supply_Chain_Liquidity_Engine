@@ -26,6 +26,7 @@ from app.api.rag_ingest import router as rag_ingest_router
 from app.api.discounts import router as discounts_router
 from app.api.forecast import router as forecast_router
 from app.api.settings import router as settings_router
+from app.api.assistant import router as assistant_router
 
 app = FastAPI(
     title="AI-Driven Dynamic Discounting & Supply Chain Liquidity Engine API",
@@ -137,6 +138,7 @@ app.include_router(predict_router)
 app.include_router(discounts_router)
 app.include_router(forecast_router)
 app.include_router(settings_router)
+app.include_router(assistant_router)
 
 
 # --- Health Endpoints ---
