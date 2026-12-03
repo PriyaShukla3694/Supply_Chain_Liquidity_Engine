@@ -69,6 +69,7 @@ def set_business_rule(
     rule_value: Any,
     updated_by: str = "system",
     description: str | None = None,
+    commit: bool = True,
 ) -> "BusinessRule":
     """
     Upserts a business rule record in the database.
@@ -94,8 +95,11 @@ def set_business_rule(
         )
         db.add(rule_record)
 
-    db.commit()
-    db.refresh(rule_record)
+    if commit:
+        db.commit()
+        db.refresh(rule_record)
+    else:
+        db.flush()
 
     return rule_record
 
@@ -217,4 +221,4 @@ def is_human_approval_required(
     amt = Decimal(str(invoice_amount_inr))
     disc = Decimal(str(discount_amount_inr))
     return bool(disc > disc_thresh or amt > inv_thresh)
-
+
