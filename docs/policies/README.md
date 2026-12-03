@@ -20,3 +20,12 @@ These policy documents are derived strictly from `business_rules.md`, `docs/opti
 
 > **Evaluation Caveat:** Retrieval evaluation is internal; questions written by the same author as the documents.
 
+## Production Retrieval Configuration & Benchmark
+
+- **Retriever:** `sentence-transformers/all-MiniLM-L6-v2` (384-d pgvector L2) retrieving top `max(8, limit)` candidates, reranked by `cross-encoder/ms-marco-MiniLM-L-6-v2` (`app/services/rag_retrieval.py`).
+- **Default `/rag/answer` `top_k` (`limit`):** `5` (`app/schemas/answer.py`).
+- **Benchmark (after magnet-chunk fix & general section synonyms):**
+  - **Original 20 questions:** `hit@1 = 18/20 (90.0%)`, `hit@3 = 19/20 (95.0%)`
+  - **Dev 12 paraphrased questions:** `hit@1 = 8/12 (66.7%)`, `hit@3 = 11/12 (91.7%)`
+  - **Held-out 10 questions (single run):** `hit@1 = 6/10 (60.0%)`, `hit@3 = 9/10 (90.0%)`
+

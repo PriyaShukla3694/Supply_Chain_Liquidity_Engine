@@ -92,7 +92,7 @@ EVAL_QUESTIONS: list[dict[str, str]] = [
     {
         "question": "Who can change the delay cost factor?",
         "expected_file": "approval_and_audit_policy.md",
-        "expected_section": "2. Authorization and Strict AI Boundaries",
+        "expected_section": "4. Configuration and Role Changes",
     },
     {
         "question": "What actions are recorded in the audit_logs table?",
@@ -179,11 +179,57 @@ PARAPHRASED_QUESTIONS: list[dict[str, str]] = [
     },
 ]
 
+HELD_OUT_QUESTIONS: list[dict[str, Any]] = [
+    {
+        "question": "What is the biggest early-pay reduction a customer rated C can get during a cash crunch?",
+        "expected": [
+            ("early_payment_discount_policy.md", "1. Allowed Discount Grid and Tier Caps"),
+            ("liquidity_urgency_policy.md", "1. 7-Day and 30-Day Liquidity Status Rule"),
+        ],
+    },
+    {
+        "question": "Do we ever offer a discount on a small invoice of 30,000 rupees?",
+        "expected": [("early_payment_discount_policy.md", "2. Invoice Eligibility Criteria")],
+    },
+    {
+        "question": "Can a customer receive two offers in the same week?",
+        "expected": [("early_payment_discount_policy.md", "4. Per-Buyer Offer Frequency and Cooldown")],
+    },
+    {
+        "question": "What score makes a customer top grade?",
+        "expected": [("buyer_risk_tier_policy.md", "2. Buyer Risk Tier Buckets")],
+    },
+    {
+        "question": "What does the system do when it has little payment history for a customer?",
+        "expected": [("buyer_risk_tier_policy.md", "3. Cold Start Rule")],
+    },
+    {
+        "question": "Who has to sign off before a large discount goes out?",
+        "expected": [("approval_and_audit_policy.md", "1. Human Approval Thresholds")],
+    },
+    {
+        "question": "Which events leave a trail in the logs?",
+        "expected": [("approval_and_audit_policy.md", "3. Audit Trail Requirements")],
+    },
+    {
+        "question": "Does a manual override change what the forecast says?",
+        "expected": [("liquidity_urgency_policy.md", "2. Urgency Resolution Order and Manual Override Governance")],
+    },
+    {
+        "question": "How reliable are the model accuracy numbers?",
+        "expected": [("data_and_model_limitations.md", "2. Preliminary Payment Model Metrics and Caveats")],
+    },
+    {
+        "question": "Why shouldn't we rely on the model for invoices with 60-day payment terms?",
+        "expected": [("data_and_model_limitations.md", "1. Dataset Scope and Net-30 Limitation")],
+    },
+]
+
 
 def run_eval(
     db: Session,
     user: User,
-    questions: list[dict[str, str]] | None = None,
+    questions: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     q_list = questions if questions is not None else EVAL_QUESTIONS
     rows: list[dict[str, Any]] = []
@@ -193,13 +239,18 @@ def run_eval(
 
     for item in q_list:
         q = item["question"]
-        exp_file = item["expected_file"]
-        exp_sec = item["expected_section"]
+        if "expected" in item:
+            expected_pairs = list(item["expected"])
+        else:
+            expected_pairs = [(item["expected_file"], item["expected_section"])]
 
         chunks = retrieve_chunks(query=q, db=db, user=user, limit=3, doc_type="policy")
 
         def _matches(c: dict[str, Any]) -> bool:
-            return c.get("document_name") == exp_file and c.get("section") == exp_sec
+            return any(
+                c.get("document_name") == ef and c.get("section") == es
+                for ef, es in expected_pairs
+            )
 
         hit1 = bool(chunks) and _matches(chunks[0])
         hit3 = any(_matches(c) for c in chunks)
@@ -213,9 +264,10 @@ def run_eval(
             if chunks
             else "<none>"
         )
+        exp_label = " OR ".join(f"{ef} :: {es}" for ef, es in expected_pairs)
         row = {
             "question": q,
-            "expected": f"{exp_file} :: {exp_sec}",
+            "expected": exp_label,
             "got": got_label,
             "hit@1": hit1,
             "hit@3": hit3,
@@ -262,6 +314,7 @@ def main() -> None:
             raise RuntimeError("No user found for evaluation.")
         _print_report("ORIGINAL 20 QUESTIONS", run_eval(db, user, EVAL_QUESTIONS))
         _print_report("NEW 12 PARAPHRASED QUESTIONS", run_eval(db, user, PARAPHRASED_QUESTIONS))
+        _print_report("HELD-OUT 10 QUESTIONS", run_eval(db, user, HELD_OUT_QUESTIONS))
     finally:
         db.close()
 

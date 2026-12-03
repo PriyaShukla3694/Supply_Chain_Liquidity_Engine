@@ -192,6 +192,9 @@ def patch_embedding(monkeypatch):
     monkeypatch.setattr(
         rag, "_get_embedding_model", lambda: DummyEmbeddingModel()
     )
+    monkeypatch.setattr(
+        rag, "_get_reranker", lambda: None
+    )
 
 
 # ---------------------------------------------------------------------------
