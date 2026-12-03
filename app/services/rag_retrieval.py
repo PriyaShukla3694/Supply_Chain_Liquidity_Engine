@@ -14,7 +14,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import Float
 from sqlalchemy.orm import Session
 
-from app.services.rag_ingestion import _get_embedding_model
+from app.services.rag_ingestion import ALLOWED_DOCUMENT_TYPES, _get_embedding_model
 from app.models.document import Document
 from app.models.document_chunk import DocumentChunk
 from app.models.user import User
@@ -71,11 +71,17 @@ def retrieve_chunks(
     db: Session,
     user: User,
     limit: int = 5,
+    doc_type: str | None = None,
 ) -> list[dict[str, Any]]:
     """Retrieve the nearest document chunks for the user's company."""
     query = _validate_query(query)
     company_id = _validate_user(user)
     limit = _validate_limit(limit)
+    if doc_type is not None and doc_type not in ALLOWED_DOCUMENT_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="doc_type must be one of: policy, contract, sop.",
+        )
 
     # Generate the query embedding.
     try:
@@ -119,6 +125,7 @@ def retrieve_chunks(
                 DocumentChunk.id,
                 DocumentChunk.chunk_index,
                 DocumentChunk.chunk_text,
+                DocumentChunk.metadata_json,
                 distance_expr.label("distance"),
                 Document.document_name,
                 Document.document_type,
@@ -133,9 +140,10 @@ def retrieve_chunks(
                 Document.active_status.is_(True),
                 DocumentChunk.embedding.is_not(None),
             )
-            .order_by(distance_expr.asc())
-            .limit(limit)
         )
+        if doc_type is not None:
+            stmt = stmt.filter(Document.document_type == doc_type)
+        stmt = stmt.order_by(distance_expr.asc()).limit(limit)
 
         rows = stmt.all()
 
@@ -155,11 +163,15 @@ def retrieve_chunks(
     results: list[dict[str, Any]] = []
 
     for row in rows:
+        raw_meta = getattr(row, "metadata_json", None)
+        meta = raw_meta if isinstance(raw_meta, dict) else {}
         results.append(
             {
                 "document_name": row.document_name,
                 "document_type": row.document_type,
                 "version": row.version,
+                "title": meta.get("title"),
+                "section": meta.get("section"),
                 "chunk_index": row.chunk_index,
                 "chunk_text": row.chunk_text,
                 "distance": float(row.distance),

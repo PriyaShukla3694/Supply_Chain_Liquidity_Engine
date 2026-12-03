@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from typing import List
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
@@ -26,6 +26,7 @@ class RetrieveRequest(BaseModel):
 
     query: str = Field(..., description="User search query")
     limit: int = Field(5, ge=1, le=10, description="Number of chunks to return (1‑10)")
+    doc_type: Optional[str] = Field(None, description="Optional document_type filter: policy, contract, sop")
 
 
 class ChunkResponse(BaseModel):
@@ -38,6 +39,8 @@ class ChunkResponse(BaseModel):
     document_name: str
     document_type: str
     version: str
+    title: Optional[str] = None
+    section: Optional[str] = None
     chunk_index: int
     chunk_text: str
     distance: float
@@ -72,6 +75,7 @@ def retrieve(
             db=db,
             user=user,
             limit=payload.limit,
+            doc_type=payload.doc_type,
         )
     except HTTPException:
         # Propagate FastAPI HTTP errors unchanged – global handlers will format

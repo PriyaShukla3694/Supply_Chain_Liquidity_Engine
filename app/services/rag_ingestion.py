@@ -16,6 +16,8 @@ from app.models.document import Document
 from app.models.document_chunk import DocumentChunk
 from sqlalchemy.exc import IntegrityError
 import hashlib
+import re
+from datetime import date
 
 logger = logging.getLogger(__name__)
 
@@ -102,6 +104,78 @@ def _split_text(
     return chunks
 
 
+def parse_markdown_frontmatter(text: str) -> tuple[dict[str, Any], str]:
+    """Extract simple YAML front-matter (--- ... ---) and return (metadata, body)."""
+    stripped = text.lstrip("\ufeff")
+    if not stripped.startswith("---"):
+        return {}, text
+
+    match = re.match(r"^---\s*\r?\n(.*?)\r?\n---\s*\r?\n?", stripped, flags=re.DOTALL)
+    if not match:
+        return {}, text
+
+    raw_meta = match.group(1)
+    body = stripped[match.end():]
+    meta: dict[str, Any] = {}
+    current_key: Optional[str] = None
+
+    for line in raw_meta.splitlines():
+        if not line.strip():
+            continue
+        list_item = re.match(r"^\s*-\s+(.+)$", line)
+        if list_item and current_key:
+            meta.setdefault(current_key, [])
+            if isinstance(meta[current_key], list):
+                meta[current_key].append(list_item.group(1).strip().strip('"').strip("'"))
+            continue
+        kv = re.match(r"^([A-Za-z0-9_]+)\s*:\s*(.*)$", line)
+        if kv:
+            k, v = kv.group(1), kv.group(2).strip().strip('"').strip("'")
+            current_key = k
+            meta[k] = [] if v == "" else v
+
+    return meta, body
+
+
+def _split_by_sections(text: str, doc_title: Optional[str] = None) -> list[dict[str, Optional[str]]]:
+    """Split markdown by '## ' section headings without breaking mid-sentence.
+
+    Falls back to _split_text when no '##' headings exist.
+    """
+    _, body = parse_markdown_frontmatter(text)
+    section_matches = list(re.finditer(r"(?m)^##\s+(.+?)\s*$", body))
+    if not section_matches:
+        return [{"section": None, "text": c} for c in _split_text(body)]
+
+    chunks: list[dict[str, Optional[str]]] = []
+    for idx, match in enumerate(section_matches):
+        heading = match.group(1).strip()
+        start = match.start()
+        end = section_matches[idx + 1].start() if idx + 1 < len(section_matches) else len(body)
+        section_body = body[start:end].strip()
+        if not section_body:
+            continue
+        prefix = f"[{doc_title} | {heading}]\n" if doc_title else ""
+        full_text = f"{prefix}{section_body}"
+        if len(full_text) <= 1800:
+            chunks.append({"section": heading, "text": full_text})
+        else:
+            # Split long sections on paragraph/sentence boundaries, never mid-sentence.
+            paras = [p.strip() for p in re.split(r"\n\s*\n", section_body) if p.strip()]
+            buf = ""
+            for p in paras:
+                candidate = f"{buf}\n\n{p}".strip() if buf else p
+                if len(prefix) + len(candidate) <= 1800:
+                    buf = candidate
+                else:
+                    if buf:
+                        chunks.append({"section": heading, "text": f"{prefix}{buf}"})
+                    buf = p
+            if buf:
+                chunks.append({"section": heading, "text": f"{prefix}{buf}"})
+    return chunks
+
+
 def ingest_document(
     db: Session,
     *,
@@ -112,6 +186,7 @@ def ingest_document(
     uploaded_by: Optional[int] = None,
     version: str = "1.0",
     effective_date=None,
+    doc_title: Optional[str] = None,
 ) -> Document:
     """
     Validate, embed, and persist one document and its chunks atomically.
@@ -152,9 +227,14 @@ def ingest_document(
     if not text:
         raise ValueError("The document contains no usable text.")
 
-    chunks = _split_text(text)
-    if not chunks:
+    front_meta, _ = parse_markdown_frontmatter(text)
+    resolved_title = doc_title or (str(front_meta["title"]) if front_meta.get("title") else Path(safe_name).stem)
+
+    section_chunks = _split_by_sections(text, doc_title=resolved_title if suffix == ".md" else None)
+    if not section_chunks:
         raise ValueError("No text chunks could be created.")
+
+    chunks = [c["text"] or "" for c in section_chunks]
 
     # Generate embeddings before opening a database write transaction.
     model = _get_embedding_model()
@@ -190,16 +270,19 @@ def ingest_document(
             DocumentChunk(
                 document_id=document.id,
                 chunk_index=index,
-                chunk_text=chunk,
+                chunk_text=item["text"],
                 embedding=vector.tolist(),
                 metadata_json={
+                    "title": resolved_title,
                     "document_name": safe_name,
                     "document_type": document_type,
+                    "doc_type": document_type,
                     "version": version,
+                    "section": item["section"],
                     "chunk_index": index,
                 },
             )
-            for index, (chunk, vector) in enumerate(zip(chunks, vectors))
+            for index, (item, vector) in enumerate(zip(section_chunks, vectors))
         ]
 
         db.add_all(chunk_records)
