@@ -8,6 +8,7 @@ similarity search while enforcing tenant isolation and active-document rules.
 from __future__ import annotations
 
 import logging
+from functools import lru_cache
 from typing import Any
 
 from fastapi import HTTPException, status
@@ -21,6 +22,35 @@ from app.models.user import User
 
 
 logger = logging.getLogger(__name__)
+
+RERANKER_MODEL_NAME = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+RERANK_CANDIDATE_K = 8
+
+
+@lru_cache(maxsize=1)
+def _get_reranker() -> Any:
+    """Lazily load CrossEncoder reranker; return None if unavailable."""
+    try:
+        from sentence_transformers import CrossEncoder
+        return CrossEncoder(RERANKER_MODEL_NAME)
+    except Exception:
+        return None
+
+
+def _rerank_results(query: str, results: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
+    if len(results) <= 1:
+        return results[:limit]
+    reranker = _get_reranker()
+    if reranker is None:
+        return results[:limit]
+    try:
+        pairs = [(query, str(r.get("chunk_text") or "")) for r in results]
+        scores = reranker.predict(pairs)
+        ranked = [r for _, r in sorted(zip(scores, results), key=lambda x: float(x[0]), reverse=True)]
+        return ranked[:limit]
+    except Exception:
+        logger.warning("CrossEncoder rerank failed; returning vector order.")
+        return results[:limit]
 
 
 def _validate_query(query: str) -> str:
@@ -143,7 +173,8 @@ def retrieve_chunks(
         )
         if doc_type is not None:
             stmt = stmt.filter(Document.document_type == doc_type)
-        stmt = stmt.order_by(distance_expr.asc()).limit(limit)
+        candidate_limit = max(RERANK_CANDIDATE_K, limit)
+        stmt = stmt.order_by(distance_expr.asc()).limit(candidate_limit)
 
         rows = stmt.all()
 
@@ -178,4 +209,4 @@ def retrieve_chunks(
             }
         )
 
-    return results
+    return _rerank_results(query, results, limit)

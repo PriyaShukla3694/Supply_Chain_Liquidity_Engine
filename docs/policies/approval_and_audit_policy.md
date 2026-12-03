@@ -1,7 +1,7 @@
 ---
 title: Approval and Audit Policy
 doc_type: policy
-version: "1.1"
+version: "1.2"
 source_documents:
   - business_rules.md
   - app/api/settings.py
@@ -37,3 +37,4 @@ Every governance action is recorded atomically in `audit_logs` with `user_id`, `
 - **Locked rules cannot be edited:** The five locked policy rules from `business_rules.md` (`tier_max_discounts`, `discount_eligibility`, `human_approval_thresholds`, `weekly_budget_formula`, `buyer_offer_cooldown_days`) return `403 Forbidden` if an edit is attempted.
 - **Role changes:** Only `admin` may change a user's role (`admin`, `finance_manager`, or `analyst`) via `PUT /settings/users/{id}/role` with a required non-blank `reason`. An `admin` cannot change their own role (`400 Bad Request`).
 - **Audited actions:** Every rule edit writes `SETTINGS_RULE_CHANGED` and every role change writes `USER_ROLE_CHANGED` in the same database transaction (alongside `DISCOUNT_OFFER_CREATED`, `DISCOUNT_OFFER_APPROVED`, `DISCOUNT_OFFER_REJECTED`, and `FORECAST_URGENCY_OVERRIDE`).
+- *Common topics:* admin settings permissions, assumption parameter ranges, self-role-change restriction.

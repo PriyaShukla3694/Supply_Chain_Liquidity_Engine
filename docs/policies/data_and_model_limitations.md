@@ -1,7 +1,7 @@
 ---
 title: Data and Model Limitations Policy
 doc_type: policy
-version: "1.0"
+version: "1.1"
 source_documents:
   - business_rules.md
   - docs/ml_report.md
@@ -16,6 +16,7 @@ effective_date: 2026-12-03
 - **Net-30 terms only:** The dataset exclusively contains Net-30 invoice agreements (`due_date = invoice_date + 30 days`). Invoices under other terms (e.g., Net-15, Net-60) must not be scored with `payment_risk_v1` without recalibration.
 - **Hybrid real + synthetic data:** Invoice structures are augmented with synthetic buyer profiles and payment timelines. Historical dataset late rate is approximately `34%` (`34.7%` train, `32.8%` validation, `32.4%` test).
 - **Simulated offer history excluded:** Existing simulated offer history (`data_origin = SIMULATED_DEMONSTRATION_OFFER_HISTORY`, `ml_use_allowed = 0`) is demonstration history only and must not be used for ML training or tuning.
+- *Common topics:* Net-30 payment terms scope, synthetic data, non-Net-30 invoice limitation.
 
 ## 2. Preliminary Payment Model Metrics and Caveats
 - **Model:** `payment_risk_v1` (XGBoost with Sigmoid/Platt calibration, default threshold `0.25`, conservative recall threshold `0.24`).

@@ -83,7 +83,7 @@ def test_ingest_policies_idempotent_and_section_metadata(policy_rag_db):
         assert meta is not None
         assert meta.get("title")
         assert meta.get("doc_type") == "policy"
-        assert meta.get("version") in ("1.0", "1.1")
+        assert meta.get("version") in ("1.0", "1.1", "1.2")
         assert meta.get("section")
         assert meta["section"][0].isdigit()
 
