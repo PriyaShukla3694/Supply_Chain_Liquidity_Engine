@@ -245,7 +245,8 @@ def test_explain_recommendation_verifies_numbers_and_falls_back(assistant_setup,
     assert "99.99" not in body["answer"]
     assert body["data_used"]["invoice_id"] == 900001148
     assert body["data_used"]["outcome"] == "recommended"
-    assert len(body["citations"]) == 1
+    assert assistant_service.verify_numbers_in_payload(body["answer"], body["data_used"])
+    assert len(body["citations"]) >= 2
 
 
 def test_excluded_invoice_lists_reasons_and_company_isolation(assistant_setup, monkeypatch):
@@ -419,3 +420,76 @@ def test_eval_assistant_script_runs_with_stub(assistant_setup, monkeypatch):
     report = asyncio.run(eval_assistant.run_eval_assistant(assistant_setup["db"], assistant_setup["admin1"]))
     assert report["total"] == 15
     assert len(report["rows"]) == 15
+
+
+def test_policy_qa_grounding_check_extractive_fallback(assistant_setup, monkeypatch):
+    s = assistant_setup
+    monkeypatch.setattr(
+        assistant_service,
+        "retrieve_chunks_with_mode",
+        lambda **kwargs: _mock_policy_chunks(
+            score=3.0,
+            mode="reranked",
+            text="[Early Payment Discount Policy | 1. Allowed Discount Grid and Tier Caps]\n## 1. Allowed Discount Grid and Tier Caps\n- Tier B: 1.0% maximum.",
+        ),
+    )
+
+    # Stub LLM invents 2.5% (not in cited chunks) -> extractive fallback
+    async def _inventing_llm(sys_prompt, usr_prompt, history):
+        return "Tier B buyers can receive up to 2.5% discount [1]."
+
+    monkeypatch.setattr(assistant_service, "_call_llm", _inventing_llm)
+
+    resp = s["client"].post(
+        "/assistant/chat",
+        json={"message": "What is the max discount for Tier B?"},
+        headers=s["analyst1_headers"],
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["model_used"] == "extractive"
+    assert "2.5%" not in body["answer"]
+    assert "1.0% maximum" in body["answer"]
+
+
+def test_deterministic_citations_per_reason_code(assistant_setup):
+    s = assistant_setup
+    db = s["db"]
+
+    expected_sections = {
+        "buyer_cooldown_active": "4. Per-Buyer Offer Frequency and Cooldown",
+        "one_offer_per_buyer_per_run": "4. Per-Buyer Offer Frequency and Cooldown",
+        "days_until_due_less_than_10": "2. Invoice Eligibility Criteria",
+        "amount_below_minimum_threshold": "2. Invoice Eligibility Criteria",
+        "invoice_not_open": "2. Invoice Eligibility Criteria",
+        "invoice_disputed": "2. Invoice Eligibility Criteria",
+        "buyer_blacklisted": "2. Invoice Eligibility Criteria",
+        "tier_c_ineligible_without_urgency": "2. Invoice Eligibility Criteria",
+        "on_time_probability_gte_90": "2. Invoice Eligibility Criteria",
+        "weekly_budget_exhausted": "3. Weekly Discount Budget Constraint",
+        "non_positive_ebv": "3. Tunable Assumptions (`delay_cost_factor` and `p_accept`)",
+    }
+    for code, expected_sec in expected_sections.items():
+        pairs = assistant_service.REASON_CITATION_MAP[code]
+        cits = assistant_service._dedup_citations(db, 1, pairs)
+        assert any(c.section == expected_sec for c in cits), f"Missing section for {code}"
+
+
+def test_format_inr_indian_grouping_and_liquidity_fields(assistant_setup):
+    assert assistant_service.format_inr("3607786.41") == "₹36,07,786.41"
+    assert assistant_service.format_inr("-2886840.00") == "-₹28,86,840.00"
+
+    s = assistant_setup
+    resp = s["client"].post(
+        "/assistant/chat",
+        json={"message": "What is our current liquidity status?"},
+        headers=s["admin1_headers"],
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["intent"] == "liquidity_status"
+    assert "opening_buffer_gap" in body["data_used"]
+    assert "projected_buffer_shortfall" in body["data_used"]
+    assert "buffer_gap" not in body["data_used"]
+    assert any(c["document_name"] == "liquidity_urgency_policy.md" for c in body["citations"])
+
