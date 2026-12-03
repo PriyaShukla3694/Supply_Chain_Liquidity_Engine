@@ -9,6 +9,7 @@ import InvoiceIntelligence from "./pages/InvoiceIntelligence";
 import RiskAnalysis from "./pages/RiskAnalysis";
 import Discounts from "./pages/Discounts";
 import Forecast from "./pages/Forecast";
+import Settings from "./pages/Settings";
 import ComingSoon from "./pages/ComingSoon";
 
 function App() {
@@ -128,6 +129,18 @@ function App() {
           element={
             isLoggedIn ? (
               <Forecast />
+            ) : (
+              <Navigate to="/login" replace />
+            )
+          }
+        />
+
+        {/* Admin Settings */}
+        <Route
+          path="/settings"
+          element={
+            isLoggedIn ? (
+              <Settings />
             ) : (
               <Navigate to="/login" replace />
             )

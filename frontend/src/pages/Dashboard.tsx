@@ -477,15 +477,15 @@ export default function Dashboard() {
                 </div>
 
                 <div className="border-t border-slate-800 p-3">
-                    <button
-                        onClick={() =>
-                            alert("Settings page integration is pending.")
-                        }
-                        className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm text-slate-400 hover:bg-slate-800 hover:text-white"
-                    >
-                        <Settings size={18} />
-                        Settings
-                    </button>
+                    {role.toLowerCase() === "admin" && (
+                        <button
+                            onClick={() => navigate("/settings")}
+                            className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm text-slate-400 hover:bg-slate-800 hover:text-white"
+                        >
+                            <Settings size={18} />
+                            Settings
+                        </button>
+                    )}
 
                     <div className="mt-2 flex items-center gap-3 rounded-xl bg-slate-800/60 p-3">
                         <div className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-600 text-sm font-semibold">
