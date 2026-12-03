@@ -935,3 +935,186 @@ export async function setForecastOverride(
     }
     return response.json();
 }
+
+// ---------- Settings API ----------
+export interface BusinessRuleItem {
+    key: string;
+    value: unknown;
+    default: unknown;
+    editable: boolean;
+    source: "locked" | "assumption";
+    spec_reference: string;
+    updated_by?: string | null;
+    updated_at?: string | null;
+}
+
+export interface BusinessRulesResponse {
+    rules: BusinessRuleItem[];
+}
+
+export interface AuditLogEntry {
+    id: number;
+    user_id?: number | null;
+    user_email?: string | null;
+    action: string;
+    entity_type: string;
+    entity_id?: string | null;
+    old_status?: unknown;
+    new_status?: unknown;
+    payload_summary: string;
+    created_at: string;
+}
+
+export interface AuditLogsResponse {
+    total: number;
+    limit: number;
+    offset: number;
+    items: AuditLogEntry[];
+}
+
+export interface AuditLogFilters {
+    action?: string;
+    user_id?: number;
+    from?: string;
+    to?: string;
+    limit?: number;
+    offset?: number;
+}
+
+export interface SystemInfoResponse {
+    business_as_of_date: string;
+    business_as_of_source: string;
+    payment_model: {
+        model_id: string;
+        version: string;
+        threshold: number;
+        preliminary: boolean;
+        metrics_label: string;
+        test_metrics: {
+            roc_auc?: number | null;
+            brier?: number | null;
+            recall?: number | null;
+        };
+    };
+    forecast_model: {
+        model_version: string;
+        accuracy_note: string;
+    };
+    counts: {
+        invoices: number;
+        open_invoices: number;
+        buyers: number;
+        discount_offers_by_status: Record<string, number>;
+    };
+    alembic_head?: string | null;
+    ai_models: {
+        embedding_model: string;
+        llm_model: string;
+    };
+}
+
+export interface SettingsUserItem {
+    id: number;
+    username: string;
+    email?: string | null;
+    role: "admin" | "finance_manager" | "analyst" | string;
+    is_active: boolean;
+    created_at: string;
+}
+
+export interface SettingsUsersResponse {
+    users: SettingsUserItem[];
+}
+
+export async function getBusinessRules(token: string): Promise<BusinessRulesResponse> {
+    const response = await authFetch(`${API_BASE_URL}/settings/business-rules`, token);
+    if (!response.ok) {
+        const errorMsg = await getErrorMessage(response, "Unable to load business rules.");
+        throw new ApiError(response.status, errorMsg, errorMsg);
+    }
+    return response.json();
+}
+
+export async function updateBusinessRule(
+    token: string,
+    key: string,
+    payload: { value: unknown; reason: string }
+): Promise<BusinessRuleItem> {
+    const response = await authFetch(
+        `${API_BASE_URL}/settings/business-rules/${encodeURIComponent(key)}`,
+        token,
+        {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+        }
+    );
+    if (!response.ok) {
+        const errorMsg = await getErrorMessage(response, "Unable to update business rule.");
+        throw new ApiError(response.status, errorMsg, errorMsg);
+    }
+    return response.json();
+}
+
+export async function getAuditLogs(
+    token: string,
+    filters: AuditLogFilters = {}
+): Promise<AuditLogsResponse> {
+    const params = new URLSearchParams();
+    if (filters.action) params.set("action", filters.action);
+    if (filters.user_id != null) params.set("user_id", String(filters.user_id));
+    if (filters.from) params.set("from", filters.from);
+    if (filters.to) params.set("to", filters.to);
+    if (filters.limit != null) params.set("limit", String(filters.limit));
+    if (filters.offset != null) params.set("offset", String(filters.offset));
+
+    const qs = params.toString();
+    const response = await authFetch(
+        `${API_BASE_URL}/settings/audit-logs${qs ? `?${qs}` : ""}`,
+        token
+    );
+    if (!response.ok) {
+        const errorMsg = await getErrorMessage(response, "Unable to load audit logs.");
+        throw new ApiError(response.status, errorMsg, errorMsg);
+    }
+    return response.json();
+}
+
+export async function getSystemInfo(token: string): Promise<SystemInfoResponse> {
+    const response = await authFetch(`${API_BASE_URL}/settings/system-info`, token);
+    if (!response.ok) {
+        const errorMsg = await getErrorMessage(response, "Unable to load system info.");
+        throw new ApiError(response.status, errorMsg, errorMsg);
+    }
+    return response.json();
+}
+
+export async function getSettingsUsers(token: string): Promise<SettingsUsersResponse> {
+    const response = await authFetch(`${API_BASE_URL}/settings/users`, token);
+    if (!response.ok) {
+        const errorMsg = await getErrorMessage(response, "Unable to load users.");
+        throw new ApiError(response.status, errorMsg, errorMsg);
+    }
+    return response.json();
+}
+
+export async function updateUserRole(
+    token: string,
+    userId: number,
+    payload: { role: "admin" | "finance_manager" | "analyst"; reason: string }
+): Promise<SettingsUserItem> {
+    const response = await authFetch(
+        `${API_BASE_URL}/settings/users/${userId}/role`,
+        token,
+        {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+        }
+    );
+    if (!response.ok) {
+        const errorMsg = await getErrorMessage(response, "Unable to update user role.");
+        throw new ApiError(response.status, errorMsg, errorMsg);
+    }
+    return response.json();
+}
