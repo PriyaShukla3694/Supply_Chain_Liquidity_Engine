@@ -35,6 +35,7 @@ from app.schemas.settings import (
 )
 from app.services.buyer_scoring import get_business_as_of_date
 from app.services.prediction import DEFAULT_THRESHOLD, MODEL_VERSION
+from app.services.rag_retrieval import get_retrieval_mode
 
 router = APIRouter(prefix="/settings", tags=["Settings"])
 
@@ -453,6 +454,7 @@ def get_system_info(
             embedding_model=settings.EMBEDDING_MODEL,
             llm_model=settings.OPENAI_MODEL or "not configured",
         ),
+        retrieval_mode=get_retrieval_mode(),
     )
 
 

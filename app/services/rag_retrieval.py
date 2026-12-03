@@ -29,28 +29,47 @@ RERANK_CANDIDATE_K = 8
 
 @lru_cache(maxsize=1)
 def _get_reranker() -> Any:
-    """Lazily load CrossEncoder reranker; return None if unavailable."""
+    """Lazily load CrossEncoder reranker; log WARNING and return None if unavailable."""
     try:
         from sentence_transformers import CrossEncoder
         return CrossEncoder(RERANKER_MODEL_NAME)
-    except Exception:
+    except Exception as exc:
+        logger.warning(
+            "CrossEncoder '%s' failed to load (%s); falling back to vector_only retrieval.",
+            RERANKER_MODEL_NAME,
+            exc,
+        )
         return None
 
 
-def _rerank_results(query: str, results: list[dict[str, Any]], limit: int) -> list[dict[str, Any]]:
-    if len(results) <= 1:
-        return results[:limit]
+def get_retrieval_mode() -> str:
+    """Return 'reranked' when CrossEncoder is available, else 'vector_only'."""
+    return "reranked" if _get_reranker() is not None else "vector_only"
+
+
+def _rerank_results(
+    query: str,
+    results: list[dict[str, Any]],
+    limit: int,
+) -> tuple[list[dict[str, Any]], str]:
+    if not results:
+        reranker = _get_reranker()
+        return [], ("reranked" if reranker is not None else "vector_only")
     reranker = _get_reranker()
     if reranker is None:
-        return results[:limit]
+        return results[:limit], "vector_only"
     try:
         pairs = [(query, str(r.get("chunk_text") or "")) for r in results]
         scores = reranker.predict(pairs)
-        ranked = [r for _, r in sorted(zip(scores, results), key=lambda x: float(x[0]), reverse=True)]
-        return ranked[:limit]
-    except Exception:
-        logger.warning("CrossEncoder rerank failed; returning vector order.")
-        return results[:limit]
+        enriched = []
+        for score, item in sorted(zip(scores, results), key=lambda x: float(x[0]), reverse=True):
+            copy_item = dict(item)
+            copy_item["rerank_score"] = float(score)
+            enriched.append(copy_item)
+        return enriched[:limit], "reranked"
+    except Exception as exc:
+        logger.warning("CrossEncoder rerank failed (%s); returning vector_only order.", exc)
+        return results[:limit], "vector_only"
 
 
 def _validate_query(query: str) -> str:
@@ -96,14 +115,14 @@ def _validate_limit(limit: int) -> int:
     return limit
 
 
-def retrieve_chunks(
+def retrieve_chunks_with_mode(
     query: str,
     db: Session,
     user: User,
     limit: int = 5,
     doc_type: str | None = None,
-) -> list[dict[str, Any]]:
-    """Retrieve the nearest document chunks for the user's company."""
+) -> tuple[list[dict[str, Any]], str]:
+    """Retrieve the nearest document chunks and return (chunks, retrieval_mode)."""
     query = _validate_query(query)
     company_id = _validate_user(user)
     limit = _validate_limit(limit)
@@ -210,3 +229,21 @@ def retrieve_chunks(
         )
 
     return _rerank_results(query, results, limit)
+
+
+def retrieve_chunks(
+    query: str,
+    db: Session,
+    user: User,
+    limit: int = 5,
+    doc_type: str | None = None,
+) -> list[dict[str, Any]]:
+    """Retrieve the nearest document chunks for the user's company."""
+    chunks, _ = retrieve_chunks_with_mode(
+        query=query,
+        db=db,
+        user=user,
+        limit=limit,
+        doc_type=doc_type,
+    )
+    return chunks

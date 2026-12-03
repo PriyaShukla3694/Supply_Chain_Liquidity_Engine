@@ -85,6 +85,7 @@ class SystemInfoResponse(BaseModel):
     counts: SystemCountsInfo
     alembic_head: Optional[str] = None
     ai_models: AiModelsInfo
+    retrieval_mode: Literal["reranked", "vector_only"] = "reranked"
 
 
 class SettingsUserItem(BaseModel):
