@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_db, require_roles
 from app.core.business_rules import DEFAULT_BUSINESS_RULES, set_business_rule
 from app.core.config import settings
+from app.core.security import get_password_hash
 from app.models.audit_log import AuditLog
 from app.models.business_rule import BusinessRule
 from app.models.buyer import Buyer
@@ -31,6 +32,7 @@ from app.schemas.settings import (
     SettingsUsersResponse,
     SystemCountsInfo,
     SystemInfoResponse,
+    UserCreateRequest,
     UserRoleUpdateRequest,
 )
 from app.services.buyer_scoring import get_business_as_of_date
@@ -516,6 +518,106 @@ def update_user_role(
                 "old_role": old_role,
                 "new_role": payload.role,
                 "reason": payload.reason,
+            },
+        )
+    )
+    db.commit()
+    db.refresh(target)
+    return SettingsUserItem.model_validate(target)
+
+
+@router.post("/users", response_model=SettingsUserItem, status_code=status.HTTP_201_CREATED)
+def create_user(
+    payload: UserCreateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin")),
+):
+    company_id = _require_company(current_user)
+
+    if db.query(User).filter(User.username == payload.username).first() is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Username '{payload.username}' already exists.",
+        )
+    if payload.email and db.query(User).filter(User.email == payload.email).first() is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Email '{payload.email}' already exists.",
+        )
+
+    new_user = User(
+        username=payload.username,
+        email=payload.email,
+        hashed_password=get_password_hash(payload.password),
+        role=payload.role,
+        company_id=company_id,
+        is_active=True,
+    )
+    db.add(new_user)
+    db.flush()
+
+    now = datetime.now(timezone.utc)
+    db.add(
+        AuditLog(
+            user_id=current_user.id,
+            action="USER_CREATED",
+            entity_type="user",
+            entity_id=str(new_user.id),
+            payload={
+                "timestamp": now.isoformat(),
+                "target_user_id": new_user.id,
+                "username": new_user.username,
+                "email": new_user.email,
+                "role": new_user.role,
+            },
+        )
+    )
+    db.commit()
+    db.refresh(new_user)
+    return SettingsUserItem.model_validate(new_user)
+
+
+@router.delete("/users/{user_id}", response_model=SettingsUserItem)
+def remove_user(
+    user_id: int,
+    reason: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles("admin")),
+):
+    company_id = _require_company(current_user)
+
+    if user_id == current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Admins cannot remove their own account.",
+        )
+
+    target = (
+        db.query(User)
+        .filter(User.id == user_id, User.company_id == company_id)
+        .first()
+    )
+    if target is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"User {user_id} not found.",
+        )
+
+    target.is_active = False
+    now = datetime.now(timezone.utc)
+    db.add(target)
+    db.add(
+        AuditLog(
+            user_id=current_user.id,
+            action="USER_REMOVED",
+            entity_type="user",
+            entity_id=str(target.id),
+            payload={
+                "timestamp": now.isoformat(),
+                "target_user_id": target.id,
+                "username": target.username,
+                "email": target.email,
+                "reason": (reason or "").strip() or "Removed by admin",
             },
         )
     )
