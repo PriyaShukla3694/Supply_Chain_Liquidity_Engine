@@ -1118,3 +1118,63 @@ export async function updateUserRole(
     }
     return response.json();
 }
+
+export type AssistantIntent =
+    | "policy_qa"
+    | "explain_recommendation"
+    | "liquidity_status"
+    | "action_request";
+
+export type AssistantRetrievalMode = "reranked" | "vector_only";
+
+export interface AssistantHistoryTurn {
+    role: "user" | "assistant";
+    content: string;
+}
+
+export interface AssistantChatRequest {
+    message: string;
+    history?: AssistantHistoryTurn[];
+}
+
+export interface AssistantCitation {
+    document_name: string;
+    section: string | null;
+    version: string;
+    snippet: string;
+}
+
+export interface AssistantChatResponse {
+    answer: string;
+    intent: AssistantIntent;
+    refused: boolean;
+    citations: AssistantCitation[];
+    data_used: Record<string, unknown> | null;
+    model_used: string;
+    retrieval_mode: AssistantRetrievalMode;
+    disclaimer: string;
+}
+
+export async function postAssistantChat(
+    token: string,
+    payload: AssistantChatRequest
+): Promise<AssistantChatResponse> {
+    const response = await authFetch(`${API_BASE_URL}/assistant/chat`, token, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            message: payload.message,
+            history: (payload.history ?? []).slice(-6),
+        }),
+    });
+
+    if (!response.ok) {
+        const errorMsg = await getErrorMessage(
+            response,
+            "Unable to get a response from the assistant."
+        );
+        throw new ApiError(response.status, errorMsg, errorMsg);
+    }
+
+    return response.json();
+}

@@ -10,7 +10,7 @@ import RiskAnalysis from "./pages/RiskAnalysis";
 import Discounts from "./pages/Discounts";
 import Forecast from "./pages/Forecast";
 import Settings from "./pages/Settings";
-import ComingSoon from "./pages/ComingSoon";
+import Assistant from "./pages/Assistant";
 
 function App() {
   const [token, setToken] = useState<string | null>(() =>
@@ -147,12 +147,12 @@ function App() {
           }
         />
 
-        {/* AI Assistant (coming soon) */}
+        {/* AI Assistant */}
         <Route
           path="/assistant"
           element={
             isLoggedIn ? (
-              <ComingSoon title="AI Assistant" />
+              <Assistant />
             ) : (
               <Navigate to="/login" replace />
             )

@@ -1,9 +1,10 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
     AlertCircle,
     ArrowLeft,
     BadgePercent,
+    Bot,
     Check,
     CheckCircle2,
     ChevronDown,
@@ -35,6 +36,7 @@ const formatPercent = (value: string | number | null | undefined): string =>
     `${((Number(value) || 0) * 100).toFixed(1)}%`;
 
 export default function Discounts() {
+    const navigate = useNavigate();
     const [data, setData] = useState<DiscountRecommendationsResponse | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -531,6 +533,17 @@ export default function Discounts() {
                                                                         <X className="h-3.5 w-3.5" />
                                                                         Reject
                                                                     </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() =>
+                                                                            navigate(`/assistant?invoice=${item.invoice_id}`)
+                                                                        }
+                                                                        title="Ask AI Assistant why"
+                                                                        className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                                                                    >
+                                                                        <Bot className="h-3.5 w-3.5" />
+                                                                        Ask why
+                                                                    </button>
                                                                 </div>
                                                             </td>
                                                         )}
@@ -585,6 +598,16 @@ export default function Discounts() {
                                                                                 {formatINR(item.net_payable_if_accepted)}
                                                                             </strong>
                                                                         </div>
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() =>
+                                                                                navigate(`/assistant?invoice=${item.invoice_id}`)
+                                                                            }
+                                                                            className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-white px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-50"
+                                                                        >
+                                                                            <Bot className="h-3.5 w-3.5" />
+                                                                            Ask why
+                                                                        </button>
                                                                     </div>
                                                                 </div>
                                                             </td>
@@ -643,7 +666,7 @@ export default function Discounts() {
                                                             Buyer: {item.buyer_id}
                                                         </span>
                                                     </div>
-                                                    <div className="flex flex-wrap gap-1.5">
+                                                    <div className="flex flex-wrap items-center gap-1.5">
                                                         {item.reasons.map((reason, idx) => (
                                                             <span
                                                                 key={idx}
@@ -652,6 +675,16 @@ export default function Discounts() {
                                                                 {reason}
                                                             </span>
                                                         ))}
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                navigate(`/assistant?invoice=${item.invoice_id}`)
+                                                            }
+                                                            className="ml-1 inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                                                        >
+                                                            <Bot className="h-3 w-3" />
+                                                            Ask why
+                                                        </button>
                                                     </div>
                                                 </div>
                                             ))}
