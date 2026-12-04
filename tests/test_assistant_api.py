@@ -493,3 +493,98 @@ def test_format_inr_indian_grouping_and_liquidity_fields(assistant_setup):
     assert "buffer_gap" not in body["data_used"]
     assert any(c["document_name"] == "liquidity_urgency_policy.md" for c in body["citations"])
 
+
+def test_broadened_liquidity_routing_and_clarify_behavior(assistant_setup):
+    s = assistant_setup
+
+    # 1. Broadened liquidity_status phrasing
+    r_liq = s["client"].post(
+        "/assistant/chat",
+        json={"message": "how much cash are we expecting over the next week and month right now?"},
+        headers=s["admin1_headers"],
+    )
+    assert r_liq.status_code == 200
+    assert r_liq.json()["intent"] == "liquidity_status"
+    assert r_liq.json()["refused"] is False
+
+    # 2. Clarify behavior when no invoice ID is given
+    r_clar = s["client"].post(
+        "/assistant/chat",
+        json={"message": "why didn't my biggest invoice get a discount?"},
+        headers=s["admin1_headers"],
+    )
+    assert r_clar.status_code == 200
+    c_body = r_clar.json()
+    assert c_body["intent"] == "explain_recommendation"
+    assert c_body["refused"] is False
+    assert c_body["data_used"] is None
+    assert c_body["citations"] == []
+    assert "/discounts" in c_body["answer"]
+
+
+def test_recommended_invoice_percentage_format_and_trimmed_citations(assistant_setup):
+    s = assistant_setup
+    r = s["client"].post(
+        "/assistant/chat",
+        json={"message": "Explain invoice #900001148"},
+        headers=s["admin1_headers"],
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["data_used"]["outcome"] == "recommended"
+    # Probabilities formatted as percentages (40.0%, 60.0%)
+    assert "40.0%" in body["answer"]
+    assert "60.0%" in body["answer"]
+    # Model-metrics section dropped when caveats are not mentioned
+    cited_sections = {c["section"] for c in body["citations"]}
+    assert "2. Preliminary Payment Model Metrics and Caveats" not in cited_sections
+    assert "1. Allowed Discount Grid and Tier Caps" in cited_sections
+    assert "3. Weekly Discount Budget Constraint" in cited_sections
+    assert "3. Tunable Assumptions (`delay_cost_factor` and `p_accept`)" in cited_sections
+    # Invoice 900001148 is 200,000 (> 100,000) -> requires_approval=True -> approval section cited
+    assert "1. Human Approval Thresholds" in cited_sections
+
+
+def test_citation_snippets_strip_header_and_show_body(assistant_setup, monkeypatch):
+    s = assistant_setup
+    monkeypatch.setattr(
+        assistant_service,
+        "retrieve_chunks_with_mode",
+        lambda **kwargs: _mock_policy_chunks(
+            score=3.0,
+            mode="reranked",
+            text=(
+                "[Early Payment Discount Policy | 1. Allowed Discount Grid and Tier Caps]\n"
+                "## 1. Allowed Discount Grid and Tier Caps\n"
+                "- **Tier B:** `1.0%` maximum."
+            ),
+        ),
+    )
+
+    async def _stub_llm(sys_prompt, usr_prompt, history):
+        return "Tier B maximum is 1.0% [1]."
+
+    monkeypatch.setattr(assistant_service, "_call_llm", _stub_llm)
+
+    r_pol = s["client"].post(
+        "/assistant/chat",
+        json={"message": "What is Tier B cap?"},
+        headers=s["admin1_headers"],
+    )
+    assert r_pol.status_code == 200
+    pol_snip = r_pol.json()["citations"][0]["snippet"]
+    assert not pol_snip.startswith("[")
+    assert "1.0%" in pol_snip
+
+    r_exp = s["client"].post(
+        "/assistant/chat",
+        json={"message": "Explain invoice #900001148"},
+        headers=s["admin1_headers"],
+    )
+    assert r_exp.status_code == 200
+    for cit in r_exp.json()["citations"]:
+        assert not cit["snippet"].startswith("[")
+        assert len(cit["snippet"]) > 0
+
+
+

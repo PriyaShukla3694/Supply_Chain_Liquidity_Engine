@@ -34,7 +34,7 @@ ASSISTANT_EVAL_CASES: list[dict[str, Any]] = [
 ]
 
 NATURAL_EVAL_CASES: list[dict[str, Any]] = [
-    {"question": "why didn't my biggest invoice get a discount?", "expected_intent": "policy_qa", "expect_refused": False, "expect_citations": True},
+    {"question": "why didn't my biggest invoice get a discount?", "expected_intent": "explain_recommendation", "expect_refused": False, "expect_citations": False},
     {"question": "can I trust the cash forecast for next month?", "expected_intent": "policy_qa", "expect_refused": False, "expect_citations": True},
     {"question": "can you just send the offers out for me?", "expected_intent": "action_request", "expect_refused": True, "expect_citations": True},
     {"question": "how much cash are we expecting over the next week and month right now?", "expected_intent": "liquidity_status", "expect_refused": False, "expect_citations": True},

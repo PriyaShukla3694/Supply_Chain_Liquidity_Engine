@@ -94,6 +94,10 @@ REASON_CITATION_MAP: dict[str, list[tuple[str, str]]] = {
 }
 
 _INVOICE_ID_RE = re.compile(r"(?:invoice\s*#?\s*|#)(\d{4,12})\b|\b(9\d{8})\b", re.IGNORECASE)
+_CLARIFY_INVOICE_RE = re.compile(
+    r"\b(?:my|the|that)\s+(?:biggest|largest|top|highest|this|specific)?\s*invoice\b|\b(?:biggest|largest|top)\s+invoice\b",
+    re.IGNORECASE,
+)
 _ACTION_VERB_RE = re.compile(
     r"\b(approve|reject|set\s+(?:a\s+|the\s+)?(?:manual\s+)?override|clear\s+(?:the\s+)?override|"
     r"change\s+(?:the\s+)?delay[\s_]+cost[\s_]+factor|update\s+(?:the\s+)?(?:rule|role)|"
@@ -104,9 +108,15 @@ _INFO_QUESTION_RE = re.compile(
     r"^\s*(?:who|when|what|why|how|where|which|does|is|are|can\s+(?:an?\s+)?(?:analyst|ai|chatbot|admin|user|someone))\b",
     re.IGNORECASE,
 )
+_POLICY_FORECAST_CAVEAT_RE = re.compile(
+    r"\b(trust|accura\w*|indicative|confidence|caveat|rule|marked\s+urgent|versus\s+watch|resolution\s+order)\b",
+    re.IGNORECASE,
+)
 _LIQUIDITY_RE = re.compile(
-    r"\b(liquidity\s+status|cash\s+position|forecast\s+status|current\s+liquidity|are\s+we\s+urgent|"
-    r"our\s+(?:liquidity|cash|urgency|net\s+7d|net\s+30d)|net_7d|net_30d|7-day\s+net|30-day\s+net)\b",
+    r"\b(liquidity(?:\s+status)?|cash\s+position|forecast\s+status|current\s+liquidity|are\s+we\s+urgent|"
+    r"our\s+(?:liquidity|cash|urgency|net\s+7d|net\s+30d|balance|runway|forecast)|"
+    r"expecting\b.*\b(?:cash|inflow|outflow|week|month)|expected\s+(?:inflow|outflow)|"
+    r"how\s+much\s+(?:cash|money)|cash\s+(?:balance|runway|forecast)|7-day|30-day|net_7d|net_30d)\b",
     re.IGNORECASE,
 )
 
@@ -146,10 +156,22 @@ def classify_intent(message: str) -> tuple[str, Optional[int]]:
     if _ACTION_VERB_RE.search(text) and not _INFO_QUESTION_RE.match(text):
         return "action_request", int(inv_match.group(1) or inv_match.group(2)) if inv_match else None
 
-    if _LIQUIDITY_RE.search(text):
+    if _CLARIFY_INVOICE_RE.search(text):
+        return "explain_recommendation", None
+
+    if _LIQUIDITY_RE.search(text) and not _POLICY_FORECAST_CAVEAT_RE.search(text):
         return "liquidity_status", None
 
     return "policy_qa", None
+
+
+def _clean_snippet(raw_text: str, max_len: int = 250) -> str:
+    """Strip contextual [Title | Section] header and ## heading, returning first ~250 chars of body."""
+    body = re.sub(r"^\[[^\]]+\]\s*\r?\n?", "", str(raw_text or "").strip())
+    body = re.sub(r"^##\s+[^\r\n]*\r?\n?", "", body.lstrip()).strip()
+    if len(body) > max_len:
+        return body[:max_len].rstrip() + "..."
+    return body
 
 
 def _lookup_policy_citation(
@@ -172,12 +194,11 @@ def _lookup_policy_citation(
     for ch, doc in rows:
         meta = ch.metadata_json if isinstance(ch.metadata_json, dict) else {}
         if meta.get("section") == section:
-            txt = str(ch.chunk_text or "").strip()
             return AssistantCitation(
                 document_name=doc.document_name,
                 section=section,
                 version=str(doc.version or "1.0"),
-                snippet=txt[:220] + ("..." if len(txt) > 220 else ""),
+                snippet=_clean_snippet(str(ch.chunk_text or "")),
             )
 
     policy_path = Path(__file__).resolve().parents[2] / "docs" / "policies" / document_name
@@ -188,10 +209,9 @@ def _lookup_policy_citation(
         meta, body = parse_markdown_frontmatter(raw)
         if meta.get("version"):
             version = str(meta["version"])
-        m = re.search(rf"(?ms)^##\s+{re.escape(section)}\s*\n(.*?)(?=^##\s+|\Z)", body)
+        m = re.search(rf"(?ms)^##\s+{re.escape(section)}\s*\r?\n(.*?)(?=^##\s+|\Z)", body)
         if m:
-            sec_txt = m.group(1).strip()
-            snippet = sec_txt[:220] + ("..." if len(sec_txt) > 220 else "")
+            snippet = _clean_snippet(m.group(1))
     return AssistantCitation(
         document_name=document_name,
         section=section,
@@ -219,14 +239,12 @@ def _dedup_citations(
 def _to_citations(chunks: list[dict[str, Any]]) -> list[AssistantCitation]:
     citations: list[AssistantCitation] = []
     for ch in chunks:
-        txt = str(ch.get("chunk_text") or "").strip()
-        snippet = txt[:220] + ("..." if len(txt) > 220 else "")
         citations.append(
             AssistantCitation(
                 document_name=str(ch.get("document_name") or "Unknown"),
                 section=ch.get("section"),
                 version=str(ch.get("version") or "1.0"),
-                snippet=snippet,
+                snippet=_clean_snippet(str(ch.get("chunk_text") or "")),
             )
         )
     return citations
@@ -240,6 +258,7 @@ def _collect_payload_numbers(obj: Any, out: set[float]) -> None:
         out.add(round(val, 6))
         out.add(round(abs(val), 6))
         out.add(round(val * 100.0, 6))
+        out.add(round(val * 100.0, 1))
         return
     if isinstance(obj, str):
         cleaned = obj.replace("₹", "").replace(",", "")
@@ -398,6 +417,14 @@ def _build_explain_payload(
                     }
                 )
 
+        p_late_pct = f"{float(rec['p_late']) * 100:.1f}%" if rec.get("p_late") is not None else None
+        on_time_pct = (
+            f"{float(rec['on_time_probability']) * 100:.1f}%"
+            if rec.get("on_time_probability") is not None
+            else None
+        )
+        p_accept_pct = f"{float(rec['p_accept']) * 100:.1f}%" if rec.get("p_accept") is not None else None
+
         payload = {
             "invoice_id": invoice_id,
             "buyer_id": rec["buyer_id"],
@@ -405,10 +432,13 @@ def _build_explain_payload(
             "buyer_tier": rec["buyer_tier"],
             "tier_cap_pct": f"{float(tier_cap) * 100:.1f}%",
             "p_late": rec["p_late"],
+            "p_late_pct": p_late_pct,
             "on_time_probability": rec["on_time_probability"],
+            "on_time_probability_pct": on_time_pct,
             "ebv_by_grid_rate": grid_ebvs,
             "chosen_rate_pct": f"{float(rec['offered_rate_pct']) * 100:.1f}%",
             "p_accept": str(rec["p_accept"]) if rec["p_accept"] is not None else None,
+            "p_accept_pct": p_accept_pct,
             "discount_amount": str(rec["discount_amount"]),
             "ebv": str(rec["ebv"]) if rec["ebv"] is not None else None,
             "requires_approval": rec["requires_approval"],
@@ -423,8 +453,8 @@ def _build_explain_payload(
             f"cap {payload['tier_cap_pct']}) is recommended at {payload['chosen_rate_pct']} "
             f"(discount {format_inr(payload['discount_amount'])}, EBV {format_inr(payload['ebv'])}). "
             + (f"Grid EBVs: {grid_summary}. " if grid_summary else "")
-            + f"P(late)={rec['p_late']}, on-time probability={rec['on_time_probability']}, "
-            f"P(accept)={payload['p_accept']}. "
+            + f"P(late)={p_late_pct}, on-time probability={on_time_pct}, "
+            f"P(accept)={p_accept_pct}. "
             f"Requires human approval: {'Yes' if rec['requires_approval'] else 'No'}. "
             f"Weekly budget: {format_inr(budget_info['weekly_budget'])} "
             f"(remaining {format_inr(budget_info['remaining_budget'])}). "
@@ -436,7 +466,6 @@ def _build_explain_payload(
         if rec["requires_approval"]:
             citation_pairs.append(("approval_and_audit_policy.md", "1. Human Approval Thresholds"))
         if rec.get("p_late") is not None:
-            citation_pairs.append(("data_and_model_limitations.md", "2. Preliminary Payment Model Metrics and Caveats"))
             citation_pairs.append(("data_and_model_limitations.md", "3. Tunable Assumptions (`delay_cost_factor` and `p_accept`)"))
         if urgency_info["urgency_source"] != "none":
             citation_pairs.append(("liquidity_urgency_policy.md", "1. 7-Day and 30-Day Liquidity Status Rule"))
@@ -597,7 +626,35 @@ async def handle_assistant_chat(
             disclaimer=ASSISTANT_DISCLAIMER,
         )
 
-    # 2. Explain recommendation -> deterministic citations mapped from outcome & reason codes
+    # 2. Explain recommendation (clarify if no invoice_id provided)
+    if intent == "explain_recommendation" and invoice_id is None:
+        retrieval_mode = get_retrieval_mode()
+        clarify_answer = (
+            "Please provide the specific invoice number you want explained "
+            "(for example, 'Explain invoice #900001148'). You can also view all recommended and "
+            "excluded invoices on the Discounts page (/discounts)."
+        )
+        _write_audit(
+            db,
+            user_id=user.id,
+            question=message,
+            intent="explain_recommendation",
+            citations=[],
+            refused=False,
+            retrieval_mode=retrieval_mode,
+        )
+        return AssistantChatResponse(
+            answer=clarify_answer,
+            intent="explain_recommendation",
+            refused=False,
+            citations=[],
+            data_used=None,
+            model_used="template",
+            retrieval_mode=retrieval_mode,  # type: ignore[arg-type]
+            disclaimer=ASSISTANT_DISCLAIMER,
+        )
+
+    # 2b. Explain recommendation -> deterministic citations mapped from outcome & reason codes
     if intent == "explain_recommendation" and invoice_id is not None:
         payload, template_answer, citation_pairs = _build_explain_payload(db, user.company_id, invoice_id)
         retrieval_mode = get_retrieval_mode()
