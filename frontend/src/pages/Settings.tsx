@@ -15,10 +15,14 @@ import {
     RotateCcw,
     ShieldAlert,
     SlidersHorizontal,
+    Trash2,
+    UserPlus,
     Users,
     X,
 } from "lucide-react";
 import {
+    createSettingsUser,
+    deleteSettingsUser,
     getAuditLogs,
     getBusinessRules,
     getForecast,
@@ -44,6 +48,8 @@ const AUDIT_ACTION_OPTIONS = [
     "DISCOUNT_OFFER_REJECTED",
     "FORECAST_URGENCY_OVERRIDE",
     "SETTINGS_RULE_CHANGED",
+    "USER_CREATED",
+    "USER_REMOVED",
     "USER_ROLE_CHANGED",
 ];
 
@@ -100,6 +106,19 @@ export default function Settings() {
     } | null>(null);
     const [roleReason, setRoleReason] = useState("");
     const [roleSaving, setRoleSaving] = useState(false);
+
+    // Add user modal
+    const [addUserOpen, setAddUserOpen] = useState(false);
+    const [newUsername, setNewUsername] = useState("");
+    const [newEmail, setNewEmail] = useState("");
+    const [newPassword, setNewPassword] = useState("");
+    const [newUserRole, setNewUserRole] = useState<"admin" | "finance_manager" | "analyst">("analyst");
+    const [addUserSaving, setAddUserSaving] = useState(false);
+
+    // Remove user modal
+    const [removeTarget, setRemoveTarget] = useState<SettingsUserItem | null>(null);
+    const [removeReason, setRemoveReason] = useState("");
+    const [removeSaving, setRemoveSaving] = useState(false);
 
     // Urgency override modal
     const [overrideOpen, setOverrideOpen] = useState(false);
@@ -258,6 +277,71 @@ export default function Settings() {
             });
         } finally {
             setRoleSaving(false);
+        }
+    };
+
+    const submitCreateUser = async () => {
+        const token = localStorage.getItem("access_token");
+        if (!token) return;
+        if (newUsername.trim().length < 2) {
+            setToast({ type: "error", message: "Username must be at least 2 characters." });
+            return;
+        }
+        if (newPassword.length < 6) {
+            setToast({ type: "error", message: "Password must be at least 6 characters." });
+            return;
+        }
+
+        setAddUserSaving(true);
+        try {
+            const created = await createSettingsUser(token, {
+                username: newUsername.trim(),
+                email: newEmail.trim() || null,
+                password: newPassword,
+                role: newUserRole,
+            });
+            setAddUserOpen(false);
+            setNewUsername("");
+            setNewEmail("");
+            setNewPassword("");
+            setNewUserRole("analyst");
+            setToast({
+                type: "success",
+                message: `Added user ${created.username} (${created.role}).`,
+            });
+            await loadAll();
+        } catch (err) {
+            setToast({
+                type: "error",
+                message: err instanceof Error ? err.message : "Failed to create user.",
+            });
+        } finally {
+            setAddUserSaving(false);
+        }
+    };
+
+    const submitRemoveUser = async () => {
+        if (!removeTarget) return;
+        const token = localStorage.getItem("access_token");
+        if (!token) return;
+
+        setRemoveSaving(true);
+        try {
+            await deleteSettingsUser(token, removeTarget.id, removeReason);
+            setToast({
+                type: "success",
+                message: `Removed user ${removeTarget.username}.`,
+            });
+            setRemoveTarget(null);
+            setRemoveReason("");
+            await loadAll();
+        } catch (err) {
+            setToast({
+                type: "error",
+                message: err instanceof Error ? err.message : "Failed to remove user.",
+            });
+        } finally {
+            setRemoveSaving(false);
         }
     };
 
@@ -820,73 +904,110 @@ export default function Settings() {
                 )}
 
                 {!loading && !error && activeTab === "users" && (
-                    <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900">
-                        <table className="w-full min-w-[700px] border-collapse text-left text-sm">
-                            <thead>
-                                <tr className="border-b border-slate-800 bg-slate-950/60 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                                    <th className="px-4 py-3">ID</th>
-                                    <th className="px-4 py-3">Username</th>
-                                    <th className="px-4 py-3">Email</th>
-                                    <th className="px-4 py-3">Role</th>
-                                    <th className="px-4 py-3">Active</th>
-                                    <th className="px-4 py-3">Created</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-800">
-                                {users.map((u) => {
-                                    const isSelf = u.username === currentUsername;
-                                    return (
-                                        <tr key={u.id} className="hover:bg-slate-800/40">
-                                            <td className="px-4 py-3 text-xs text-slate-400">#{u.id}</td>
-                                            <td className="px-4 py-3 font-medium text-slate-100">
-                                                {u.username}
-                                                {isSelf && (
-                                                    <span className="ml-2 rounded border border-blue-500/30 bg-blue-500/10 px-2 py-0.5 text-[11px] font-semibold text-blue-300">
-                                                        You
+                    <div className="space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <p className="text-xs text-slate-400">
+                                Manage company users, roles, and account access.
+                            </p>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setNewUsername("");
+                                    setNewEmail("");
+                                    setNewPassword("");
+                                    setNewUserRole("analyst");
+                                    setAddUserOpen(true);
+                                }}
+                                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-500"
+                            >
+                                <UserPlus className="h-3.5 w-3.5" />
+                                Add User
+                            </button>
+                        </div>
+
+                        <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900">
+                            <table className="w-full min-w-[780px] border-collapse text-left text-sm">
+                                <thead>
+                                    <tr className="border-b border-slate-800 bg-slate-950/60 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                                        <th className="px-4 py-3">ID</th>
+                                        <th className="px-4 py-3">Username</th>
+                                        <th className="px-4 py-3">Email</th>
+                                        <th className="px-4 py-3">Role</th>
+                                        <th className="px-4 py-3">Active</th>
+                                        <th className="px-4 py-3">Created</th>
+                                        <th className="px-4 py-3">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-800">
+                                    {users.map((u) => {
+                                        const isSelf = u.username === currentUsername;
+                                        return (
+                                            <tr key={u.id} className="hover:bg-slate-800/40">
+                                                <td className="px-4 py-3 text-xs text-slate-400">#{u.id}</td>
+                                                <td className="px-4 py-3 font-medium text-slate-100">
+                                                    {u.username}
+                                                    {isSelf && (
+                                                        <span className="ml-2 rounded border border-blue-500/30 bg-blue-500/10 px-2 py-0.5 text-[11px] font-semibold text-blue-300">
+                                                            You
+                                                        </span>
+                                                    )}
+                                                </td>
+                                                <td className="px-4 py-3 text-xs text-slate-300">{u.email || "—"}</td>
+                                                <td className="px-4 py-3">
+                                                    <select
+                                                        disabled={isSelf}
+                                                        value={u.role}
+                                                        onChange={(e) => {
+                                                            const nextRole = e.target.value as
+                                                                | "admin"
+                                                                | "finance_manager"
+                                                                | "analyst";
+                                                            if (nextRole !== u.role) {
+                                                                setRoleTarget({ user: u, newRole: nextRole });
+                                                                setRoleReason("");
+                                                            }
+                                                        }}
+                                                        className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs font-medium text-slate-100 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
+                                                    >
+                                                        <option value="admin">admin</option>
+                                                        <option value="finance_manager">finance_manager</option>
+                                                        <option value="analyst">analyst</option>
+                                                    </select>
+                                                </td>
+                                                <td className="px-4 py-3">
+                                                    <span
+                                                        className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${
+                                                            u.is_active
+                                                                ? "bg-emerald-500/15 text-emerald-300"
+                                                                : "bg-slate-800 text-slate-400"
+                                                        }`}
+                                                    >
+                                                        {u.is_active ? "Active" : "Inactive"}
                                                     </span>
-                                                )}
-                                            </td>
-                                            <td className="px-4 py-3 text-xs text-slate-300">{u.email || "—"}</td>
-                                            <td className="px-4 py-3">
-                                                <select
-                                                    disabled={isSelf}
-                                                    value={u.role}
-                                                    onChange={(e) => {
-                                                        const nextRole = e.target.value as
-                                                            | "admin"
-                                                            | "finance_manager"
-                                                            | "analyst";
-                                                        if (nextRole !== u.role) {
-                                                            setRoleTarget({ user: u, newRole: nextRole });
-                                                            setRoleReason("");
-                                                        }
-                                                    }}
-                                                    className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs font-medium text-slate-100 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
-                                                >
-                                                    <option value="admin">admin</option>
-                                                    <option value="finance_manager">finance_manager</option>
-                                                    <option value="analyst">analyst</option>
-                                                </select>
-                                            </td>
-                                            <td className="px-4 py-3">
-                                                <span
-                                                    className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${
-                                                        u.is_active
-                                                            ? "bg-emerald-500/15 text-emerald-300"
-                                                            : "bg-slate-800 text-slate-400"
-                                                    }`}
-                                                >
-                                                    {u.is_active ? "Active" : "Inactive"}
-                                                </span>
-                                            </td>
-                                            <td className="px-4 py-3 text-xs text-slate-400">
-                                                {formatDateTime(u.created_at)}
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
+                                                </td>
+                                                <td className="px-4 py-3 text-xs text-slate-400">
+                                                    {formatDateTime(u.created_at)}
+                                                </td>
+                                                <td className="px-4 py-3">
+                                                    <button
+                                                        type="button"
+                                                        disabled={isSelf || !u.is_active}
+                                                        onClick={() => {
+                                                            setRemoveTarget(u);
+                                                            setRemoveReason("");
+                                                        }}
+                                                        className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-xs font-semibold text-red-300 hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+                                                    >
+                                                        <Trash2 className="h-3 w-3" />
+                                                        Remove
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 )}
             </div>
@@ -1004,6 +1125,135 @@ export default function Settings() {
                                 className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
                             >
                                 {roleSaving ? "Saving..." : "Confirm Change"}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Add User Modal */}
+            {addUserOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
+                    <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
+                        <h3 className="text-lg font-semibold text-white">Add New User</h3>
+                        <p className="mt-1 text-xs text-slate-400">
+                            Create a user account for your company and assign their initial role.
+                        </p>
+
+                        <div className="mt-4 space-y-3">
+                            <div>
+                                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+                                    Username (required)
+                                </label>
+                                <input
+                                    type="text"
+                                    value={newUsername}
+                                    onChange={(e) => setNewUsername(e.target.value)}
+                                    placeholder="e.g., priya_analyst"
+                                    className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+                                    Email (optional)
+                                </label>
+                                <input
+                                    type="email"
+                                    value={newEmail}
+                                    onChange={(e) => setNewEmail(e.target.value)}
+                                    placeholder="user@company.com"
+                                    className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+                                    Password (min 6 chars)
+                                </label>
+                                <input
+                                    type="password"
+                                    value={newPassword}
+                                    onChange={(e) => setNewPassword(e.target.value)}
+                                    placeholder="••••••••"
+                                    className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
+                                />
+                            </div>
+                            <div>
+                                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+                                    Role
+                                </label>
+                                <select
+                                    value={newUserRole}
+                                    onChange={(e) =>
+                                        setNewUserRole(
+                                            e.target.value as "admin" | "finance_manager" | "analyst"
+                                        )
+                                    }
+                                    className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"
+                                >
+                                    <option value="analyst">analyst</option>
+                                    <option value="finance_manager">finance_manager</option>
+                                    <option value="admin">admin</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div className="mt-5 flex justify-end gap-3">
+                            <button
+                                type="button"
+                                onClick={() => setAddUserOpen(false)}
+                                className="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-700"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                disabled={
+                                    addUserSaving ||
+                                    newUsername.trim().length < 2 ||
+                                    newPassword.length < 6
+                                }
+                                onClick={() => void submitCreateUser()}
+                                className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
+                            >
+                                {addUserSaving ? "Creating..." : "Create User"}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Remove User Modal */}
+            {removeTarget && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
+                    <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
+                        <h3 className="text-lg font-semibold text-white">
+                            Remove User — {removeTarget.username}
+                        </h3>
+                        <p className="mt-1 text-sm text-slate-400">
+                            Deactivating this account immediately revokes login and API access while preserving audit history.
+                        </p>
+                        <textarea
+                            value={removeReason}
+                            onChange={(e) => setRemoveReason(e.target.value)}
+                            rows={3}
+                            placeholder="Optional reason for audit log..."
+                            className="mt-4 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
+                        />
+                        <div className="mt-5 flex justify-end gap-3">
+                            <button
+                                type="button"
+                                onClick={() => setRemoveTarget(null)}
+                                className="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-700"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                disabled={removeSaving}
+                                onClick={() => void submitRemoveUser()}
+                                className="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50"
+                            >
+                                {removeSaving ? "Removing..." : "Confirm Remove"}
                             </button>
                         </div>
                     </div>

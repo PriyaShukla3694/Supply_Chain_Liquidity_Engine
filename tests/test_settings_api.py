@@ -322,3 +322,64 @@ def test_locked_spec_references_match_business_rules_headings(settings_setup):
         assert sec_num in headings, f"Section {sec_num} missing from business_rules.md"
         assert headings[sec_num] == sec_title
 
+
+def test_admin_create_and_remove_user(settings_setup):
+    s = settings_setup
+    c = s["client"]
+    db = s["db"]
+
+    # Non-admin blocked
+    assert (
+        c.post(
+            "/settings/users",
+            json={"username": "newbie", "password": "secret123", "role": "analyst"},
+            headers=s["finance1_headers"],
+        ).status_code
+        == 403
+    )
+
+    # Admin creates user
+    create_resp = c.post(
+        "/settings/users",
+        json={
+            "username": "new_analyst",
+            "email": "new_analyst@acme.com",
+            "password": "secret123",
+            "role": "analyst",
+        },
+        headers=s["admin1_headers"],
+    )
+    assert create_resp.status_code == 201
+    created = create_resp.json()
+    assert created["username"] == "new_analyst"
+    assert created["email"] == "new_analyst@acme.com"
+    assert created["role"] == "analyst"
+    assert created["is_active"] is True
+
+    # Duplicate username -> 409
+    dup_resp = c.post(
+        "/settings/users",
+        json={"username": "new_analyst", "password": "secret123", "role": "analyst"},
+        headers=s["admin1_headers"],
+    )
+    assert dup_resp.status_code == 409
+
+    # Self-removal blocked -> 400
+    assert c.delete(f"/settings/users/{s['admin1'].id}", headers=s["admin1_headers"]).status_code == 400
+
+    # Cross-company removal blocked -> 404
+    assert c.delete(f"/settings/users/{s['admin2'].id}", headers=s["admin1_headers"]).status_code == 404
+
+    # Admin removes newly created user -> is_active becomes False
+    del_resp = c.delete(
+        f"/settings/users/{created['id']}?reason=Left+team",
+        headers=s["admin1_headers"],
+    )
+    assert del_resp.status_code == 200
+    assert del_resp.json()["is_active"] is False
+
+    # Audit logs recorded both actions
+    actions = {log.action for log in db.query(AuditLog).all()}
+    assert "USER_CREATED" in actions
+    assert "USER_REMOVED" in actions
+

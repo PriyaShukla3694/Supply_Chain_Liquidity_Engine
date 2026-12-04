@@ -31,6 +31,29 @@ class BusinessRuleUpdateRequest(BaseModel):
         return v.strip()
 
 
+class UserCreateRequest(BaseModel):
+    username: str = Field(..., min_length=2, max_length=100)
+    email: Optional[str] = Field(None, max_length=255)
+    password: str = Field(..., min_length=6, max_length=128)
+    role: Literal["admin", "finance_manager", "analyst"] = "analyst"
+
+    @field_validator("username")
+    @classmethod
+    def username_not_blank(cls, v: str) -> str:
+        cleaned = v.strip()
+        if len(cleaned) < 2:
+            raise ValueError("Username must be at least 2 characters.")
+        return cleaned
+
+    @field_validator("email")
+    @classmethod
+    def clean_email(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        return cleaned or None
+
+
 class AuditLogEntry(BaseModel):
     id: int
     user_id: Optional[int] = None
@@ -117,3 +140,26 @@ class UserRoleUpdateRequest(BaseModel):
         if not v or not v.strip():
             raise ValueError("Reason is required")
         return v.strip()
+
+
+class UserCreateRequest(BaseModel):
+    username: str = Field(..., min_length=2, max_length=100)
+    email: Optional[str] = Field(None, max_length=255)
+    password: str = Field(..., min_length=6, max_length=128)
+    role: Literal["admin", "finance_manager", "analyst"] = "analyst"
+
+    @field_validator("username")
+    @classmethod
+    def username_not_blank(cls, v: str) -> str:
+        cleaned = v.strip()
+        if len(cleaned) < 2:
+            raise ValueError("Username must be at least 2 characters.")
+        return cleaned
+
+    @field_validator("email")
+    @classmethod
+    def clean_email(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        return cleaned or None

@@ -1119,6 +1119,47 @@ export async function updateUserRole(
     return response.json();
 }
 
+export async function createSettingsUser(
+    token: string,
+    payload: {
+        username: string;
+        email?: string | null;
+        password: string;
+        role: "admin" | "finance_manager" | "analyst";
+    }
+): Promise<SettingsUserItem> {
+    const response = await authFetch(`${API_BASE_URL}/settings/users`, token, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+        const errorMsg = await getErrorMessage(response, "Unable to create user.");
+        throw new ApiError(response.status, errorMsg, errorMsg);
+    }
+    return response.json();
+}
+
+export async function deleteSettingsUser(
+    token: string,
+    userId: number,
+    reason?: string
+): Promise<SettingsUserItem> {
+    const qs = reason?.trim() ? `?reason=${encodeURIComponent(reason.trim())}` : "";
+    const response = await authFetch(
+        `${API_BASE_URL}/settings/users/${userId}${qs}`,
+        token,
+        {
+            method: "DELETE",
+        }
+    );
+    if (!response.ok) {
+        const errorMsg = await getErrorMessage(response, "Unable to remove user.");
+        throw new ApiError(response.status, errorMsg, errorMsg);
+    }
+    return response.json();
+}
+
 export type AssistantIntent =
     | "policy_qa"
     | "explain_recommendation"
