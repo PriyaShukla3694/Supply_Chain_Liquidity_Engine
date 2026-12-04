@@ -5,7 +5,6 @@ import {
     ArrowDownRight,
     ArrowUpRight,
     BadgePercent,
-    Bell,
     Bot,
     CheckCircle2,
     ChevronDown,
@@ -670,17 +669,6 @@ export default function Dashboard() {
                                 className="w-36 bg-transparent text-xs text-white outline-none placeholder:text-slate-500"
                             />
                         </div>
-
-                        <button
-                            aria-label="Notifications"
-                            onClick={() =>
-                                alert("Notifications integration is pending.")
-                            }
-                            className="relative rounded-xl border border-slate-700 p-2.5 text-slate-400 hover:bg-slate-800"
-                        >
-                            <Bell size={18} />
-                            <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-blue-400" />
-                        </button>
 
                         <div className="hidden h-8 w-px bg-slate-800 sm:block" />
 

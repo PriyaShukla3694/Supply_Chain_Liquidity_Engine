@@ -86,6 +86,8 @@ celerybeat.pid
 
 # Environments
 .env
+.env.prod
+.env.prod.local
 .venv
 env/
 venv/
