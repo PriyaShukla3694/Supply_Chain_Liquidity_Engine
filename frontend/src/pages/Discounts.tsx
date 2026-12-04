@@ -80,7 +80,10 @@ export default function Discounts() {
     }, []);
 
     useEffect(() => {
-        void loadRecommendations();
+        const timer = window.setTimeout(() => {
+            void loadRecommendations();
+        }, 0);
+        return () => window.clearTimeout(timer);
     }, [loadRecommendations]);
 
     const toggleRow = (invoiceId: number) => {

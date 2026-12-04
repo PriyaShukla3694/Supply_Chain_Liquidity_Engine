@@ -98,7 +98,10 @@ export default function Forecast() {
     }, []);
 
     useEffect(() => {
-        void loadForecast();
+        const timer = window.setTimeout(() => {
+            void loadForecast();
+        }, 0);
+        return () => window.clearTimeout(timer);
     }, [loadForecast]);
 
     const handleRefresh = async () => {
