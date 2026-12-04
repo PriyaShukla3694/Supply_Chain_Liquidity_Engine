@@ -39,7 +39,7 @@ def _get_embedding_model() -> Any:
     try:
         from sentence_transformers import SentenceTransformer
         model = SentenceTransformer(settings.EMBEDDING_MODEL)
-        if model.get_sentence_embedding_dimension() != 384:
+        if model.get_embedding_dimension() != 384:
             raise RuntimeError(
                 "Embedding model must produce 384-dimensional vectors "
                 "to match the document_chunks schema."

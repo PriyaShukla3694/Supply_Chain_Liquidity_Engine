@@ -1,6 +1,6 @@
 from typing import Any, Dict, List, Literal, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 ASSISTANT_DISCLAIMER = (
     "AI-generated explanation; the optimizer and policy documents are the source of truth"
@@ -32,6 +32,8 @@ class AssistantCitation(BaseModel):
 
 
 class AssistantChatResponse(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+
     answer: str
     intent: Literal["policy_qa", "explain_recommendation", "liquidity_status", "action_request"]
     refused: bool
