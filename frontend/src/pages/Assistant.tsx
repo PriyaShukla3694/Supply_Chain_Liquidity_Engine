@@ -325,7 +325,10 @@ export default function Assistant() {
     const isAnalyst = role === "analyst";
 
     const [messages, setMessages] = useState<ChatMessage[]>([]);
-    const [input, setInput] = useState("");
+    const [input, setInput] = useState(() => {
+        const invoiceParam = searchParams.get("invoice")?.trim();
+        return invoiceParam ? `Explain invoice ${invoiceParam}` : "";
+    });
     const [sending, setSending] = useState(false);
     const [errorState, setErrorState] = useState<{
         message: string;
@@ -338,7 +341,6 @@ export default function Assistant() {
     useEffect(() => {
         const invoiceParam = searchParams.get("invoice");
         if (invoiceParam && invoiceParam.trim() !== "") {
-            setInput(`Explain invoice ${invoiceParam.trim()}`);
             window.setTimeout(() => {
                 inputRef.current?.focus();
             }, 50);

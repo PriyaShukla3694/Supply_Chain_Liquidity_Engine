@@ -651,7 +651,7 @@ export interface DiscountOfferResponse {
     status: string;
     recommended_by: string;
     requires_approval: boolean;
-    recommendation_payload: Record<string, any>;
+    recommendation_payload: Record<string, unknown>;
 }
 
 export async function getDiscountRecommendations(

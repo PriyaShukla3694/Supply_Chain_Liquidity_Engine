@@ -162,7 +162,10 @@ export default function Settings() {
     }, [isAdmin, loadAuditLogs, auditOffset]);
 
     useEffect(() => {
-        void loadAll();
+        const timer = window.setTimeout(() => {
+            void loadAll();
+        }, 0);
+        return () => window.clearTimeout(timer);
     }, [loadAll]);
 
     const openRuleEdit = (rule: BusinessRuleItem) => {

@@ -34,7 +34,7 @@ services:
       - ACCESS_TOKEN_EXPIRE_MINUTES=30
       - REFERENCE_DATE=${REFERENCE_DATE:-}
       - OPENAI_API_KEY=${GROQ_API_KEY}
-      - OPENAI_MODEL=${OPENAI_MODEL:-llama-3.3-70b-versatile}
+      - OPENAI_MODEL=${OPENAI_MODEL:-openai/gpt-oss-120b}
     depends_on:
       db:
         condition: service_healthy
