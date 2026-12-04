@@ -1,6 +1,13 @@
 # AI-Driven Dynamic Discounting & Supply Chain Liquidity Engine
 
-FastAPI + React/TypeScript platform for supply chain invoice intelligence, buyer risk scoring, late-payment prediction (`payment_risk_v1`), dynamic discounting optimization, and RAG-powered policy Q&A.
+FastAPI + React/TypeScript platform for supply chain invoice intelligence, buyer risk scoring, late-payment prediction (`payment_risk_v1`), 30-day cash flow forecasting, dynamic discounting optimization, admin governance/settings, and a grounded RAG AI assistant.
+
+## Core Features
+
+- **Cash Flow Forecast (`/forecast`)**: 30-day liquidity projection combining `payment_risk_v1` timing, pipeline inflows, seasonal outflows, and manual urgency overrides.
+- **Dynamic Discounts (`/discounts`)**: EBV-maximizing early-payment discount recommendations with tier caps, weekly budget tracking, approval workflow, and "Ask why" assistant links.
+- **Admin Settings & Governance (`/settings`)**: Business rule assumptions, urgency overrides, audit log viewer, system/model diagnostics, and user/role management.
+- **AI Assistant (`/assistant`)**: Grounded policy Q&A with extractive fallback, deterministic invoice recommendation explanations, live liquidity status, and role-based access control.
 
 ## Tech Stack
 
@@ -133,3 +140,74 @@ npm run build
 - `GET /forecast` — Generate a 30-day cash flow forecast in memory for the authenticated user's company (no DB persistence; all authenticated roles).
 - `POST /forecast/refresh` — Generate and idempotently persist 7-day and 30-day forecast rows (`admin` and `finance_manager` roles only; `analyst` returns `403`).
 - `GET /forecast/latest` — Retrieve the latest persisted 7-day and 30-day forecast rows and daily series for the authenticated user's company (`404` if none exist).
+
+## Production Deployment
+
+Single Linux VM deployment using `docker-compose.prod.yml` with Caddy automatic HTTPS and single-origin `/api/*` reverse proxy.
+
+### Prerequisites & Minimum VM Size
+
+- **Recommended VM**: 2 vCPU / 4 GB RAM (2 GB RAM minimum with 1 Uvicorn worker; CPU-only PyTorch + SentenceTransformer + CrossEncoder models are pre-cached in `Dockerfile.prod`).
+- Docker Engine (`24+`) and Docker Compose v2 (`docker compose`).
+- A public DNS `A` record pointing your domain to the VM, with ports `80` and `443` open for Caddy automatic TLS.
+
+### Environment Variables (`.env.prod`)
+
+Copy `.env.prod.example` to `.env.prod` and replace every placeholder. Startup fails fast in `ENVIRONMENT=production` if `JWT_SECRET` is default or `< 32` chars, `DATABASE_URL` contains `postgres:postgres`, or `CORS_ORIGINS` contains `localhost`.
+
+| Variable | Required | Example / Notes |
+| --- | --- | --- |
+| `POSTGRES_USER` | No (default `liquidity_app`) | Non-default Postgres role |
+| `POSTGRES_PASSWORD` | Yes | Strong random DB password |
+| `POSTGRES_DB` | No (default `liquidity_engine`) | Database name |
+| `DATABASE_URL` | Yes | `postgresql://liquidity_app:<pw>@db:5432/liquidity_engine` |
+| `JWT_SECRET` | Yes | `>= 32` random characters |
+| `SITE_ADDRESS` | Yes | Public domain for Caddy HTTPS (e.g. `app.example.com`) |
+| `CORS_ORIGINS` | Yes | Public origin (e.g. `https://app.example.com`) |
+| `GROQ_API_KEY` | Yes | Groq API key (mapped to `OPENAI_API_KEY`) |
+| `OPENAI_MODEL` | No (default `openai/gpt-oss-120b`) | Groq chat model ID |
+| `REFERENCE_DATE` | Yes (`2015-04-15`) | Dataset reference date |
+| `BUSINESS_AS_OF_DATE` | Yes (`2015-04-15`) | Business as-of date |
+| `ADMIN_USERNAME` | Bootstrap | Initial admin username for `create_admin.py` |
+| `ADMIN_EMAIL` | Bootstrap | Initial admin email |
+| `ADMIN_PASSWORD` | Bootstrap | Initial admin password (min 6 chars) |
+
+### Build & Start
+
+```bash
+cp .env.prod.example .env.prod
+# Edit .env.prod with production values
+docker compose -f docker-compose.prod.yml --env-file .env.prod up --build -d
+```
+
+### Bootstrap (Idempotent)
+
+Run migrations, seed data, buyer risk scores, policy ingestion, initial forecast, and initial admin creation:
+
+```bash
+docker compose -f docker-compose.prod.yml exec backend bash scripts/bootstrap.sh
+```
+
+Note: Open first-user registration on `POST /register` is disabled (`403`) when `ENVIRONMENT=production`.
+
+### Smoke Test
+
+```bash
+BASE_URL=https://app.example.com ADMIN_USERNAME=admin ADMIN_PASSWORD='<password>' python scripts/smoke_test.py
+```
+
+### Database Backup (`pg_dump`)
+
+```bash
+docker compose -f docker-compose.prod.yml exec -T db pg_dump -U liquidity_app liquidity_engine > backup_$(date +%F).sql
+```
+
+### Rotating Secrets
+
+1. Generate a new `JWT_SECRET` (`openssl rand -hex 32`) or `GROQ_API_KEY` / `POSTGRES_PASSWORD` in `.env.prod`.
+2. If rotating `POSTGRES_PASSWORD`, update the Postgres role password first (`ALTER USER liquidity_app WITH PASSWORD '...';`) and update `DATABASE_URL` to match.
+3. Recreate the backend container:
+   ```bash
+   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --force-recreate backend
+   ```
+   Rotating `JWT_SECRET` invalidates existing user tokens so users simply re-authenticate.

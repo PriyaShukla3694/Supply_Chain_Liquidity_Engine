@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field, ConfigDict
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db, get_current_user, get_current_user_optional, require_roles
+from app.core.config import settings
 from app.core.security import verify_password, get_password_hash, create_access_token
 from app.models.user import User
 from app.models.company import Company
@@ -48,6 +49,11 @@ def register(
     total_users = db.query(User).count()
 
     if total_users == 0:
+        if (settings.ENVIRONMENT or "").strip().lower() == "production":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Open first-user registration is disabled in production.",
+            )
         assigned_role = "admin"
         # Ensure default company row exists
         company = db.query(Company).first()

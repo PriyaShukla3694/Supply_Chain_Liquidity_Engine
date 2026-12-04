@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     REFERENCE_DATE: Optional[date] = None
     BUSINESS_AS_OF_DATE: Optional[date] = None
 
+    # Runtime environment
+    ENVIRONMENT: str = "development"
+
     JWT_SECRET: str = "supersecretjwtkeyforlocaldevelopmentonly12345"
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
@@ -44,6 +47,23 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def assemble_db_connection(self) -> "Settings":
         # No automatic fallback; DATABASE_URL must be provided via env or default values.
+        if (self.ENVIRONMENT or "").strip().lower() == "production":
+            if (
+                not self.JWT_SECRET
+                or self.JWT_SECRET == "supersecretjwtkeyforlocaldevelopmentonly12345"
+                or len(self.JWT_SECRET.strip()) < 32
+            ):
+                raise ValueError(
+                    "JWT_SECRET must not be the default and must be at least 32 characters in production."
+                )
+            if "postgres:postgres" in (self.database_url or ""):
+                raise ValueError(
+                    "DATABASE_URL must not contain default 'postgres:postgres' credentials in production."
+                )
+            if "localhost" in (self.CORS_ORIGINS or "").lower():
+                raise ValueError(
+                    "CORS_ORIGINS must not contain 'localhost' in production."
+                )
         return self
 
     @property
