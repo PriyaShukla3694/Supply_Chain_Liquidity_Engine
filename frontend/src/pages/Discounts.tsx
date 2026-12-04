@@ -179,22 +179,22 @@ export default function Discounts() {
     const colCount = canManageOffers ? 12 : 11;
 
     return (
-        <div className="min-h-screen bg-white text-slate-900">
+        <div className="min-h-screen bg-slate-950 text-slate-100">
             <div className="mx-auto max-w-7xl px-6 py-8">
                 {/* Header */}
-                <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-6">
+                <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-6">
                     <div>
                         <Link
                             to="/"
-                            className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-blue-700 hover:text-blue-800"
+                            className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-blue-400 hover:text-blue-300"
                         >
                             <ArrowLeft className="h-4 w-4" />
                             Back to Dashboard
                         </Link>
-                        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                        <h1 className="text-2xl font-bold tracking-tight text-white">
                             Dynamic Discount Optimizer
                         </h1>
-                        <p className="mt-1 text-sm text-slate-500">
+                        <p className="mt-1 text-sm text-slate-400">
                             ML-driven early-payment discount recommendations maximizing Expected Business Value (EBV).
                         </p>
                     </div>
@@ -204,8 +204,8 @@ export default function Discounts() {
                             <span
                                 className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${
                                     data.model_used !== false
-                                        ? "bg-blue-50 text-blue-700 border border-blue-200"
-                                        : "bg-amber-50 text-amber-800 border border-amber-200"
+                                        ? "border border-blue-500/30 bg-blue-500/10 text-blue-300"
+                                        : "border border-amber-500/30 bg-amber-500/10 text-amber-300"
                                 }`}
                             >
                                 <BadgePercent className="h-3.5 w-3.5" />
@@ -215,7 +215,7 @@ export default function Discounts() {
                         <button
                             onClick={() => void loadRecommendations()}
                             disabled={loading || actionLoadingId !== null}
-                            className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
+                            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
                             Refresh
@@ -229,8 +229,8 @@ export default function Discounts() {
                         role={toast.type === "error" ? "alert" : "status"}
                         className={`mb-6 flex items-center justify-between rounded-xl border px-4 py-3 text-sm font-medium shadow-sm ${
                             toast.type === "success"
-                                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                                : "border-red-200 bg-red-50 text-red-800"
+                                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                                : "border-red-500/30 bg-red-500/10 text-red-300"
                         }`}
                     >
                         <div className="flex items-center gap-2">
@@ -243,7 +243,7 @@ export default function Discounts() {
                         </div>
                         <button
                             onClick={() => setToast(null)}
-                            className="ml-4 rounded p-1 hover:bg-black/5"
+                            className="ml-4 rounded p-1 hover:bg-white/10"
                             aria-label="Dismiss notification"
                         >
                             <X className="h-4 w-4" />
@@ -253,22 +253,22 @@ export default function Discounts() {
 
                 {/* Loading */}
                 {loading && (
-                    <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 shadow-sm">
+                    <div className="rounded-2xl border border-slate-800 bg-slate-900 p-10 text-center text-sm text-slate-400">
                         Loading discount recommendations...
                     </div>
                 )}
 
                 {/* Error */}
                 {!loading && error && (
-                    <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-red-900">
+                    <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-6 text-red-200">
                         <div className="flex items-center gap-2 font-semibold">
-                            <AlertCircle className="h-5 w-5 text-red-700" />
+                            <AlertCircle className="h-5 w-5 text-red-400" />
                             Could not load recommendations
                         </div>
-                        <p className="mt-2 text-sm text-red-800">{error}</p>
+                        <p className="mt-2 text-sm text-red-300">{error}</p>
                         <button
                             onClick={() => void loadRecommendations()}
-                            className="mt-4 rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800"
+                            className="mt-4 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500"
                         >
                             Try Again
                         </button>
@@ -279,32 +279,32 @@ export default function Discounts() {
                 {!loading && !error && data && (
                     <>
                         {data.liquidity && (
-                            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50/60 px-5 py-3.5 text-sm">
+                            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-500/25 bg-blue-500/[0.06] px-5 py-3.5 text-sm">
                                 <div className="flex flex-wrap items-center gap-3">
-                                    <span className="font-semibold text-slate-700">
+                                    <span className="font-semibold text-slate-200">
                                         Liquidity Context:
                                     </span>
                                     <span
                                         className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${
                                             data.liquidity.effective_status === "URGENT"
-                                                ? "bg-red-100 text-red-800"
+                                                ? "bg-red-500/15 text-red-300"
                                                 : data.liquidity.effective_status === "WATCH"
-                                                  ? "bg-amber-100 text-amber-800"
-                                                  : "bg-emerald-100 text-emerald-800"
+                                                  ? "bg-amber-500/15 text-amber-300"
+                                                  : "bg-emerald-500/15 text-emerald-300"
                                         }`}
                                     >
                                         {data.liquidity.effective_status}
                                     </span>
-                                    <span className="text-slate-600">
-                                        Source: <strong>{data.liquidity.urgency_source}</strong>
+                                    <span className="text-slate-300">
+                                        Source: <strong className="text-white">{data.liquidity.urgency_source}</strong>
                                     </span>
                                     {data.liquidity.net_7d != null && (
-                                        <span className="text-slate-600">
-                                            7d Net: <strong>{formatINR(data.liquidity.net_7d)}</strong>
+                                        <span className="text-slate-300">
+                                            7d Net: <strong className="text-white">{formatINR(data.liquidity.net_7d)}</strong>
                                         </span>
                                     )}
                                     {data.liquidity.override_active && (
-                                        <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">
+                                        <span className="rounded-md bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-300">
                                             Override Active
                                             {data.liquidity.override_reason
                                                 ? ` (${data.liquidity.override_reason})`
@@ -314,7 +314,7 @@ export default function Discounts() {
                                 </div>
                                 <Link
                                     to="/forecast"
-                                    className="text-xs font-semibold text-blue-700 hover:text-blue-800"
+                                    className="text-xs font-semibold text-blue-400 hover:text-blue-300"
                                 >
                                     View Cash Forecast →
                                 </Link>
@@ -323,46 +323,46 @@ export default function Discounts() {
 
                         {/* Summary Cards */}
                         <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                                <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+                                <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-400">
                                     Weekly Budget
-                                    <Wallet className="h-4 w-4 text-blue-700" />
+                                    <Wallet className="h-4 w-4 text-blue-400" />
                                 </div>
-                                <div className="mt-3 text-2xl font-bold text-slate-900">
+                                <div className="mt-3 text-2xl font-bold text-white">
                                     {formatINR(data.weekly_budget)}
                                 </div>
-                                <div className="mt-1 text-xs text-slate-500">
+                                <div className="mt-1 text-xs text-slate-400">
                                     {data.week_start} to {data.week_end}
                                 </div>
                             </div>
 
-                            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                                <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+                                <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-400">
                                     Allocated
-                                    <Clock className="h-4 w-4 text-blue-700" />
+                                    <Clock className="h-4 w-4 text-blue-400" />
                                 </div>
-                                <div className="mt-3 text-2xl font-bold text-slate-900">
+                                <div className="mt-3 text-2xl font-bold text-white">
                                     {formatINR(data.existing_allocation)}
                                 </div>
-                                <div className="mt-1 text-xs text-slate-500">
+                                <div className="mt-1 text-xs text-slate-400">
                                     New batch: {formatINR(data.new_recommendation_total)}
                                 </div>
                             </div>
 
-                            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                                <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+                                <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-400">
                                     Remaining
-                                    <BadgePercent className="h-4 w-4 text-blue-700" />
+                                    <BadgePercent className="h-4 w-4 text-blue-400" />
                                 </div>
-                                <div className="mt-3 text-2xl font-bold text-blue-700">
+                                <div className="mt-3 text-2xl font-bold text-blue-400">
                                     {formatINR(data.remaining_budget)}
                                 </div>
-                                <div className="mt-1 text-xs text-slate-500">
+                                <div className="mt-1 text-xs text-slate-400">
                                     As of {data.business_date}
                                 </div>
                             </div>
 
-                            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                            <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
                                 {(() => {
                                     const effectiveStatus =
                                         data.liquidity?.effective_status ??
@@ -371,19 +371,19 @@ export default function Discounts() {
                                         data.liquidity?.urgency_source ?? data.urgency_source;
                                     const badgeClass =
                                         effectiveStatus === "URGENT"
-                                            ? "bg-red-100 text-red-800"
+                                            ? "bg-red-500/15 text-red-300"
                                             : effectiveStatus === "WATCH"
-                                              ? "bg-amber-100 text-amber-800"
-                                              : "bg-emerald-100 text-emerald-800";
+                                              ? "bg-amber-500/15 text-amber-300"
+                                              : "bg-emerald-500/15 text-emerald-300";
                                     const iconClass =
                                         effectiveStatus === "URGENT"
-                                            ? "text-red-600"
+                                            ? "text-red-400"
                                             : effectiveStatus === "WATCH"
-                                              ? "text-amber-600"
-                                              : "text-emerald-600";
+                                              ? "text-amber-400"
+                                              : "text-emerald-400";
                                     return (
                                         <>
-                                            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-400">
                                                 Urgency Status
                                                 <ShieldAlert className={`h-4 w-4 ${iconClass}`} />
                                             </div>
@@ -394,13 +394,13 @@ export default function Discounts() {
                                                     {effectiveStatus}
                                                 </span>
                                                 {data.liquidity?.override_active && (
-                                                    <span className="text-xs text-slate-600">
-                                                        Forecast: <strong>{data.liquidity.forecast_status}</strong>
+                                                    <span className="text-xs text-slate-400">
+                                                        Forecast: <strong className="text-slate-200">{data.liquidity.forecast_status}</strong>
                                                     </span>
                                                 )}
                                             </div>
-                                            <div className="mt-1.5 text-xs text-slate-500">
-                                                Source: <strong className="text-slate-700">{urgencySource}</strong>
+                                            <div className="mt-1.5 text-xs text-slate-400">
+                                                Source: <strong className="text-slate-200">{urgencySource}</strong>
                                             </div>
                                         </>
                                     );
@@ -417,15 +417,15 @@ export default function Discounts() {
                                 return (
                                     <>
                             <div className="mb-3 flex items-center justify-between">
-                                <h2 className="text-lg font-semibold text-slate-900">
+                                <h2 className="text-lg font-semibold text-white">
                                     Recommended Discounts ({visibleRecommendations.length})
                                 </h2>
                             </div>
 
-                            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+                            <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900">
                                 <table className="w-full min-w-[1050px] border-collapse text-left text-sm">
                                     <thead>
-                                        <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-600">
+                                        <tr className="border-b border-slate-800 bg-slate-950/60 text-xs font-semibold uppercase tracking-wider text-slate-400">
                                             <th className="w-10 px-3 py-3.5" aria-label="Expand" />
                                             <th className="px-4 py-3.5">Invoice</th>
                                             <th className="px-4 py-3.5">Buyer</th>
@@ -440,7 +440,7 @@ export default function Discounts() {
                                             {canManageOffers && <th className="px-4 py-3.5">Actions</th>}
                                         </tr>
                                     </thead>
-                                    <tbody className="divide-y divide-slate-200">
+                                    <tbody className="divide-y divide-slate-800">
                                         {visibleRecommendations.map((item) => {
                                             const isExpanded = Boolean(expandedRows[item.invoice_id]);
                                             const isProcessing = actionLoadingId === item.invoice_id;
@@ -450,52 +450,52 @@ export default function Discounts() {
                                                 <Fragment key={item.invoice_id}>
                                                     <tr
                                                         onClick={() => toggleRow(item.invoice_id)}
-                                                        className="cursor-pointer transition-colors hover:bg-blue-50/40"
+                                                        className="cursor-pointer transition-colors hover:bg-slate-800/50"
                                                     >
-                                                        <td className="px-3 py-3.5 text-slate-500">
+                                                        <td className="px-3 py-3.5 text-slate-400">
                                                             {isExpanded ? (
-                                                                <ChevronDown className="h-4 w-4 text-blue-700" />
+                                                                <ChevronDown className="h-4 w-4 text-blue-400" />
                                                             ) : (
                                                                 <ChevronRight className="h-4 w-4" />
                                                             )}
                                                         </td>
-                                                        <td className="px-4 py-3.5 font-semibold text-blue-700">
+                                                        <td className="px-4 py-3.5 font-semibold text-blue-400">
                                                             #{item.invoice_id}
                                                         </td>
-                                                        <td className="px-4 py-3.5 font-medium text-slate-800">
+                                                        <td className="px-4 py-3.5 font-medium text-slate-100">
                                                             {item.buyer_id}
                                                         </td>
                                                         <td className="px-4 py-3.5">
-                                                            <span className="inline-flex rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+                                                            <span className="inline-flex rounded bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-200">
                                                                 {item.buyer_tier}
                                                             </span>
                                                         </td>
-                                                        <td className="px-4 py-3.5 text-right tabular-nums">
+                                                        <td className="px-4 py-3.5 text-right tabular-nums text-slate-200">
                                                             {formatINR(item.invoice_amount)}
                                                         </td>
-                                                        <td className="px-4 py-3.5 text-slate-600">
+                                                        <td className="px-4 py-3.5 text-slate-400">
                                                             {item.days_until_due} days
                                                         </td>
-                                                        <td className="px-4 py-3.5 text-right tabular-nums">
+                                                        <td className="px-4 py-3.5 text-right tabular-nums text-slate-200">
                                                             {item.p_late != null
                                                                 ? `${(item.p_late * 100).toFixed(1)}%`
                                                                 : "—"}
                                                         </td>
-                                                        <td className="px-4 py-3.5 text-right font-medium tabular-nums text-blue-700">
+                                                        <td className="px-4 py-3.5 text-right font-medium tabular-nums text-blue-400">
                                                             {formatPercent(item.offered_rate_pct)}
                                                         </td>
-                                                        <td className="px-4 py-3.5 text-right tabular-nums">
+                                                        <td className="px-4 py-3.5 text-right tabular-nums text-slate-200">
                                                             {formatINR(item.discount_amount)}
                                                         </td>
-                                                        <td className="px-4 py-3.5 text-right font-semibold tabular-nums text-emerald-700">
+                                                        <td className="px-4 py-3.5 text-right font-semibold tabular-nums text-emerald-400">
                                                             {item.ebv != null ? formatINR(item.ebv) : "—"}
                                                         </td>
                                                         <td className="px-4 py-3.5">
                                                             <span
                                                                 className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                                                                     item.requires_approval
-                                                                        ? "bg-amber-100 text-amber-800"
-                                                                        : "bg-emerald-100 text-emerald-800"
+                                                                        ? "bg-amber-500/15 text-amber-300"
+                                                                        : "bg-emerald-500/15 text-emerald-300"
                                                                 }`}
                                                             >
                                                                 {item.requires_approval ? "Approval Needed" : "Auto-Eligible"}
@@ -516,7 +516,7 @@ export default function Discounts() {
                                                                             )
                                                                         }
                                                                         disabled={actionLoadingId !== null}
-                                                                        className="inline-flex items-center gap-1 rounded-md bg-blue-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
+                                                                        className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
                                                                     >
                                                                         <Check className="h-3.5 w-3.5" />
                                                                         {isProcessing
@@ -531,7 +531,7 @@ export default function Discounts() {
                                                                             setRejectReason("");
                                                                         }}
                                                                         disabled={actionLoadingId !== null}
-                                                                        className="inline-flex items-center gap-1 rounded-md border border-red-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                                                                        className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-50"
                                                                     >
                                                                         <X className="h-3.5 w-3.5" />
                                                                         Reject
@@ -542,7 +542,7 @@ export default function Discounts() {
                                                                             navigate(`/assistant?invoice=${item.invoice_id}`)
                                                                         }
                                                                         title="Ask AI Assistant why"
-                                                                        className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                                                                        className="inline-flex items-center gap-1 rounded-lg border border-blue-500/30 bg-blue-500/10 px-2.5 py-1.5 text-xs font-semibold text-blue-300 hover:bg-blue-500/20"
                                                                     >
                                                                         <Bot className="h-3.5 w-3.5" />
                                                                         Ask why
@@ -553,11 +553,11 @@ export default function Discounts() {
                                                     </tr>
 
                                                     {isExpanded && (
-                                                        <tr className="bg-slate-50/80">
+                                                        <tr className="bg-slate-950/60">
                                                             <td colSpan={colCount} className="px-8 py-4">
                                                                 <div className="flex flex-wrap items-center justify-between gap-4">
                                                                     <div>
-                                                                        <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                                                        <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                                                                             Decision Reasons
                                                                         </div>
                                                                         {reasons.length > 0 ? (
@@ -565,24 +565,24 @@ export default function Discounts() {
                                                                                 {reasons.map((r, idx) => (
                                                                                     <span
                                                                                         key={idx}
-                                                                                        className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-800"
+                                                                                        className="rounded-md border border-blue-500/30 bg-blue-500/10 px-2.5 py-1 text-xs font-medium text-blue-300"
                                                                                     >
                                                                                         {r}
                                                                                     </span>
                                                                                 ))}
                                                                             </div>
                                                                         ) : (
-                                                                            <p className="mt-1 text-xs text-slate-500">
+                                                                            <p className="mt-1 text-xs text-slate-400">
                                                                                 No decision reasons recorded.
                                                                             </p>
                                                                         )}
                                                                     </div>
 
-                                                                    <div className="flex flex-wrap gap-6 text-xs text-slate-600">
+                                                                    <div className="flex flex-wrap items-center gap-6 text-xs text-slate-400">
                                                                         {item.expected_benefit != null && (
                                                                             <div>
                                                                                 <span className="text-slate-400">Expected Benefit: </span>
-                                                                                <strong className="text-slate-800">
+                                                                                <strong className="text-slate-100">
                                                                                     {formatINR(item.expected_benefit)}
                                                                                 </strong>
                                                                             </div>
@@ -590,14 +590,14 @@ export default function Discounts() {
                                                                         {item.p_accept != null && (
                                                                             <div>
                                                                                 <span className="text-slate-400">P(accept): </span>
-                                                                                <strong className="text-slate-800">
+                                                                                <strong className="text-slate-100">
                                                                                     {(Number(item.p_accept) * 100).toFixed(1)}%
                                                                                 </strong>
                                                                             </div>
                                                                         )}
                                                                         <div>
                                                                             <span className="text-slate-400">Net Payable: </span>
-                                                                            <strong className="text-slate-800">
+                                                                            <strong className="text-slate-100">
                                                                                 {formatINR(item.net_payable_if_accepted)}
                                                                             </strong>
                                                                         </div>
@@ -606,7 +606,7 @@ export default function Discounts() {
                                                                             onClick={() =>
                                                                                 navigate(`/assistant?invoice=${item.invoice_id}`)
                                                                             }
-                                                                            className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-white px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-50"
+                                                                            className="inline-flex items-center gap-1 rounded-lg border border-blue-500/30 bg-blue-500/10 px-2.5 py-1 text-xs font-semibold text-blue-300 hover:bg-blue-500/20"
                                                                         >
                                                                             <Bot className="h-3.5 w-3.5" />
                                                                             Ask why
@@ -623,7 +623,7 @@ export default function Discounts() {
                                 </table>
 
                                 {visibleRecommendations.length === 0 && (
-                                    <div className="p-10 text-center text-sm text-slate-500">
+                                    <div className="p-10 text-center text-sm text-slate-400">
                                         No eligible discount recommendations for this period.
                                     </div>
                                 )}
@@ -634,38 +634,38 @@ export default function Discounts() {
                         </section>
 
                         {/* Collapsed Excluded Invoices Section */}
-                        <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+                        <section className="rounded-2xl border border-slate-800 bg-slate-900">
                             <button
                                 type="button"
                                 onClick={() => setExcludedOpen((prev) => !prev)}
-                                className="flex w-full items-center justify-between px-5 py-4 text-left hover:bg-slate-50"
+                                className="flex w-full items-center justify-between px-5 py-4 text-left hover:bg-slate-800/50"
                             >
-                                <span className="text-sm font-semibold text-slate-800">
+                                <span className="text-sm font-semibold text-slate-100">
                                     Excluded Invoices ({data.excluded_invoices.length})
                                 </span>
                                 {excludedOpen ? (
-                                    <ChevronDown className="h-4 w-4 text-slate-500" />
+                                    <ChevronDown className="h-4 w-4 text-slate-400" />
                                 ) : (
-                                    <ChevronRight className="h-4 w-4 text-slate-500" />
+                                    <ChevronRight className="h-4 w-4 text-slate-400" />
                                 )}
                             </button>
 
                             {excludedOpen && (
-                                <div className="border-t border-slate-200 px-5 py-4">
+                                <div className="border-t border-slate-800 px-5 py-4">
                                     {data.excluded_invoices.length === 0 ? (
-                                        <p className="text-sm text-slate-500">No excluded invoices.</p>
+                                        <p className="text-sm text-slate-400">No excluded invoices.</p>
                                     ) : (
-                                        <div className="divide-y divide-slate-100">
+                                        <div className="divide-y divide-slate-800">
                                             {data.excluded_invoices.map((item) => (
                                                 <div
                                                     key={item.invoice_id}
                                                     className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
                                                 >
                                                     <div>
-                                                        <strong className="text-slate-900">
+                                                        <strong className="text-slate-100">
                                                             Invoice #{item.invoice_id}
                                                         </strong>
-                                                        <span className="ml-3 text-slate-500">
+                                                        <span className="ml-3 text-slate-400">
                                                             Buyer: {item.buyer_id}
                                                         </span>
                                                     </div>
@@ -673,7 +673,7 @@ export default function Discounts() {
                                                         {item.reasons.map((reason, idx) => (
                                                             <span
                                                                 key={idx}
-                                                                className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-700"
+                                                                className="rounded-md border border-slate-700 bg-slate-800 px-2 py-0.5 text-xs text-slate-300"
                                                             >
                                                                 {reason}
                                                             </span>
@@ -683,7 +683,7 @@ export default function Discounts() {
                                                             onClick={() =>
                                                                 navigate(`/assistant?invoice=${item.invoice_id}`)
                                                             }
-                                                            className="ml-1 inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                                                            className="ml-1 inline-flex items-center gap-1 rounded-md border border-blue-500/30 bg-blue-500/10 px-2 py-0.5 text-xs font-semibold text-blue-300 hover:bg-blue-500/20"
                                                         >
                                                             <Bot className="h-3 w-3" />
                                                             Ask why
@@ -702,12 +702,12 @@ export default function Discounts() {
 
             {/* Reject Reason Modal */}
             {rejectTarget && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-                    <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
-                        <h3 className="text-lg font-semibold text-slate-900">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
+                    <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
+                        <h3 className="text-lg font-semibold text-white">
                             Reject Discount Offer — Invoice #{rejectTarget.invoice_id}
                         </h3>
-                        <p className="mt-1 text-sm text-slate-500">
+                        <p className="mt-1 text-sm text-slate-400">
                             Provide a reason for rejecting this recommendation (recorded in audit logs
                             {!rejectTarget.requires_approval ? "; required" : ""}).
                         </p>
@@ -716,7 +716,7 @@ export default function Discounts() {
                             onChange={(e) => setRejectReason(e.target.value)}
                             rows={3}
                             placeholder="e.g., Margin too tight for this buyer..."
-                            className="mt-4 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-700 focus:ring-1 focus:ring-blue-700"
+                            className="mt-4 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
                         />
                         <div className="mt-5 flex justify-end gap-3">
                             <button
@@ -725,7 +725,7 @@ export default function Discounts() {
                                     setRejectTarget(null);
                                     setRejectReason("");
                                 }}
-                                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                className="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-700"
                             >
                                 Cancel
                             </button>
@@ -733,7 +733,7 @@ export default function Discounts() {
                                 type="button"
                                 disabled={!rejectTarget.requires_approval && !rejectReason.trim()}
                                 onClick={() => void submitReject()}
-                                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                className="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 Confirm Reject
                             </button>

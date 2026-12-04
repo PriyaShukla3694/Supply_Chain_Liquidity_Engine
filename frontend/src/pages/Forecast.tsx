@@ -50,9 +50,9 @@ const formatCompactINR = (value: number): string =>
     }).format(value);
 
 function statusBadgeClasses(status: string): string {
-    if (status === "URGENT") return "bg-red-100 text-red-800 border-red-200";
-    if (status === "WATCH") return "bg-amber-100 text-amber-800 border-amber-200";
-    return "bg-emerald-100 text-emerald-800 border-emerald-200";
+    if (status === "URGENT") return "bg-red-500/15 text-red-300 border-red-500/30";
+    if (status === "WATCH") return "bg-amber-500/15 text-amber-300 border-amber-500/30";
+    return "bg-emerald-500/15 text-emerald-300 border-emerald-500/30";
 }
 
 export default function Forecast() {
@@ -171,22 +171,22 @@ export default function Forecast() {
     }, [data]);
 
     return (
-        <div className="min-h-screen bg-white text-slate-900">
+        <div className="min-h-screen bg-slate-950 text-slate-100">
             <div className="mx-auto max-w-7xl px-6 py-8">
                 {/* Header */}
-                <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-6">
+                <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-6">
                     <div>
                         <Link
                             to="/"
-                            className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-blue-700 hover:text-blue-800"
+                            className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-blue-400 hover:text-blue-300"
                         >
                             <ArrowLeft className="h-4 w-4" />
                             Back to Dashboard
                         </Link>
-                        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                        <h1 className="text-2xl font-bold tracking-tight text-white">
                             30-Day Cash Flow Forecast
                         </h1>
-                        <p className="mt-1 text-sm text-slate-500">
+                        <p className="mt-1 text-sm text-slate-400">
                             Liquidity projection combining payment_risk_v1 timing, pipeline inflows, and seasonal outflows.
                         </p>
                     </div>
@@ -194,7 +194,7 @@ export default function Forecast() {
                     <div className="flex flex-wrap items-center gap-3">
                         <Link
                             to="/discounts"
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-blue-500/30 bg-blue-500/10 px-3.5 py-2 text-sm font-semibold text-blue-300 hover:bg-blue-500/20"
                         >
                             View discount recommendations
                             <ArrowRight className="h-4 w-4" />
@@ -215,9 +215,9 @@ export default function Forecast() {
                                     setOverrideReason("");
                                     setOverrideOpen(true);
                                 }}
-                                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                                className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-800"
                             >
-                                <SlidersHorizontal className="h-4 w-4 text-blue-700" />
+                                <SlidersHorizontal className="h-4 w-4 text-blue-400" />
                                 Set manual override
                             </button>
                         )}
@@ -227,7 +227,7 @@ export default function Forecast() {
                                 type="button"
                                 onClick={() => void handleRefresh()}
                                 disabled={loading || refreshing}
-                                className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
+                                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
                             >
                                 <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
                                 {refreshing ? "Refreshing..." : "Refresh forecast"}
@@ -242,8 +242,8 @@ export default function Forecast() {
                         role={toast.type === "error" ? "alert" : "status"}
                         className={`mb-6 flex items-center justify-between rounded-xl border px-4 py-3 text-sm font-medium shadow-sm ${
                             toast.type === "success"
-                                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                                : "border-red-200 bg-red-50 text-red-800"
+                                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                                : "border-red-500/30 bg-red-500/10 text-red-300"
                         }`}
                     >
                         <div className="flex items-center gap-2">
@@ -257,7 +257,7 @@ export default function Forecast() {
                         <button
                             type="button"
                             onClick={() => setToast(null)}
-                            className="ml-4 rounded p-1 hover:bg-black/5"
+                            className="ml-4 rounded p-1 hover:bg-white/10"
                             aria-label="Dismiss notification"
                         >
                             <X className="h-4 w-4" />
@@ -266,22 +266,22 @@ export default function Forecast() {
                 )}
 
                 {loading && (
-                    <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 shadow-sm">
+                    <div className="rounded-2xl border border-slate-800 bg-slate-900 p-10 text-center text-sm text-slate-400">
                         Loading 30-day cash flow forecast...
                     </div>
                 )}
 
                 {!loading && error && (
-                    <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-red-900">
+                    <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-6 text-red-200">
                         <div className="flex items-center gap-2 font-semibold">
-                            <AlertCircle className="h-5 w-5 text-red-700" />
+                            <AlertCircle className="h-5 w-5 text-red-400" />
                             Could not load forecast
                         </div>
-                        <p className="mt-2 text-sm text-red-800">{error}</p>
+                        <p className="mt-2 text-sm text-red-300">{error}</p>
                         <button
                             type="button"
                             onClick={() => void loadForecast()}
-                            className="mt-4 rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800"
+                            className="mt-4 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500"
                         >
                             Try Again
                         </button>
@@ -291,11 +291,11 @@ export default function Forecast() {
                 {!loading && !error && data && (
                     <>
                         {/* Status Banner */}
-                        <div className="mb-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+                        <div className="mb-6 rounded-2xl border border-slate-800 bg-slate-900 p-6">
                             <div className="flex flex-wrap items-center justify-between gap-4">
                                 <div className="space-y-2">
                                     <div className="flex flex-wrap items-center gap-3">
-                                        <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                                             Forecast Status (as of {data.as_of})
                                         </span>
                                         <span
@@ -307,7 +307,7 @@ export default function Forecast() {
                                             {data.forecast_status}
                                         </span>
                                         {data.forecast_status === "WATCH" && (
-                                            <span className="rounded-md bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 border border-amber-200">
+                                            <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-300">
                                                 indicative
                                             </span>
                                         )}
@@ -315,13 +315,13 @@ export default function Forecast() {
 
                                     {data.override_active && (
                                         <div className="flex flex-wrap items-center gap-2 pt-1">
-                                            <span className="rounded-md border border-amber-300 bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900">
+                                            <span className="rounded-md border border-amber-500/30 bg-amber-500/15 px-2.5 py-1 text-xs font-semibold text-amber-300">
                                                 Override: {data.effective_status}
                                                 {data.override_reason ? ` (${data.override_reason})` : ""}
                                             </span>
-                                            <span className="text-xs text-slate-600">
+                                            <span className="text-xs text-slate-400">
                                                 Effective optimizer status:{" "}
-                                                <strong className="text-slate-900">{data.effective_status}</strong>
+                                                <strong className="text-white">{data.effective_status}</strong>
                                             </span>
                                         </div>
                                     )}
@@ -329,24 +329,24 @@ export default function Forecast() {
 
                                 <div className="flex flex-wrap gap-6">
                                     <div>
-                                        <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                        <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                                             7-Day Net
                                         </div>
                                         <div
                                             className={`mt-1 text-xl font-bold tabular-nums ${
-                                                Number(data.net_7d) < 0 ? "text-red-700" : "text-emerald-700"
+                                                Number(data.net_7d) < 0 ? "text-red-400" : "text-emerald-400"
                                             }`}
                                         >
                                             {formatINR(data.net_7d)}
                                         </div>
                                     </div>
                                     <div>
-                                        <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                        <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                                             30-Day Net
                                         </div>
                                         <div
                                             className={`mt-1 text-xl font-bold tabular-nums ${
-                                                Number(data.net_30d) < 0 ? "text-amber-700" : "text-blue-700"
+                                                Number(data.net_30d) < 0 ? "text-amber-400" : "text-blue-400"
                                             }`}
                                         >
                                             {formatINR(data.net_30d)}
@@ -357,37 +357,37 @@ export default function Forecast() {
                         </div>
 
                         {/* Buffer Panel (Informational) */}
-                        <div className="mb-8 rounded-xl border border-slate-200 bg-slate-50/70 p-5">
+                        <div className="mb-8 rounded-2xl border border-slate-800 bg-slate-900 p-5">
                             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                                <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-700">
+                                <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
                                     Cash Buffer Overview
                                 </h2>
-                                <span className="inline-flex items-center gap-1 text-xs text-slate-500">
-                                    <Info className="h-3.5 w-3.5 text-blue-700" />
+                                <span className="inline-flex items-center gap-1 text-xs text-slate-400">
+                                    <Info className="h-3.5 w-3.5 text-blue-400" />
                                     Informational only — does not change URGENT/WATCH/HEALTHY status
                                 </span>
                             </div>
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                                <div className="rounded-lg border border-slate-200 bg-white p-4">
-                                    <div className="text-xs text-slate-500">Opening Balance</div>
-                                    <div className="mt-1 text-lg font-bold text-slate-900 tabular-nums">
+                                <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+                                    <div className="text-xs text-slate-400">Opening Balance</div>
+                                    <div className="mt-1 text-lg font-bold text-white tabular-nums">
                                         {formatINR(data.opening_balance)}
                                     </div>
                                 </div>
-                                <div className="rounded-lg border border-slate-200 bg-white p-4">
-                                    <div className="text-xs text-slate-500">Min Cash Buffer</div>
-                                    <div className="mt-1 text-lg font-bold text-slate-900 tabular-nums">
+                                <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+                                    <div className="text-xs text-slate-400">Min Cash Buffer</div>
+                                    <div className="mt-1 text-lg font-bold text-white tabular-nums">
                                         {formatINR(data.min_cash_buffer)}
                                     </div>
                                 </div>
-                                <div className="rounded-lg border border-slate-200 bg-white p-4">
-                                    <div className="text-xs text-slate-500">Projected Min Balance (30d)</div>
-                                    <div className="mt-1 text-lg font-bold text-blue-700 tabular-nums">
+                                <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+                                    <div className="text-xs text-slate-400">Projected Min Balance (30d)</div>
+                                    <div className="mt-1 text-lg font-bold text-blue-400 tabular-nums">
                                         {formatINR(data.min_balance_30d)}
                                     </div>
                                 </div>
-                                <div className="rounded-lg border border-slate-200 bg-white p-4">
-                                    <div className="text-xs text-slate-500">Projected buffer shortfall</div>
+                                <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+                                    <div className="text-xs text-slate-400">Projected buffer shortfall</div>
                                     {(() => {
                                         const shortfall = Math.max(
                                             0,
@@ -397,12 +397,12 @@ export default function Forecast() {
                                             <>
                                                 <div
                                                     className={`mt-1 text-lg font-bold tabular-nums ${
-                                                        shortfall > 0 ? "text-amber-700" : "text-emerald-700"
+                                                        shortfall > 0 ? "text-amber-400" : "text-emerald-400"
                                                     }`}
                                                 >
                                                     {formatINR(shortfall)}
                                                 </div>
-                                                <div className="mt-1 text-[11px] text-slate-500 tabular-nums">
+                                                <div className="mt-1 text-[11px] text-slate-400 tabular-nums">
                                                     Opening vs. buffer: {formatINR(data.buffer_gap)}
                                                 </div>
                                             </>
@@ -415,30 +415,39 @@ export default function Forecast() {
                         {/* Charts */}
                         {chartData.length > 0 ? (
                             <div className="mb-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
-                                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                                    <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-800">
-                                        <TrendingUp className="h-4 w-4 text-blue-700" />
+                                <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+                                    <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-slate-200">
+                                        <TrendingUp className="h-4 w-4 text-blue-400" />
                                         Cumulative Balance vs. Min Cash Buffer (30 Days)
                                     </h3>
                                     <div className="h-72 w-full">
                                         <ResponsiveContainer width="100%" height="100%">
                                             <LineChart data={chartData}>
-                                                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                                                <XAxis dataKey="date" tick={{ fontSize: 11 }} />
+                                                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                                                <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#94a3b8" }} stroke="#334155" />
                                                 <YAxis
                                                     tickFormatter={(v) => formatCompactINR(Number(v))}
-                                                    tick={{ fontSize: 11 }}
+                                                    tick={{ fontSize: 11, fill: "#94a3b8" }}
+                                                    stroke="#334155"
                                                     width={72}
                                                 />
-                                                <Tooltip formatter={(val) => formatINR(Number(val))} />
+                                                <Tooltip
+                                                    formatter={(val) => formatINR(Number(val))}
+                                                    contentStyle={{
+                                                        backgroundColor: "#0f172a",
+                                                        borderColor: "#334155",
+                                                        color: "#f1f5f9",
+                                                        borderRadius: "0.75rem",
+                                                    }}
+                                                />
                                                 <ReferenceLine
                                                     y={Number(data.min_cash_buffer)}
-                                                    stroke="#d97706"
+                                                    stroke="#f59e0b"
                                                     strokeDasharray="4 4"
                                                     label={{
                                                         value: "Min Buffer",
                                                         position: "insideTopRight",
-                                                        fill: "#b45309",
+                                                        fill: "#fbbf24",
                                                         fontSize: 11,
                                                     }}
                                                 />
@@ -446,7 +455,7 @@ export default function Forecast() {
                                                     type="monotone"
                                                     dataKey="cumulative_balance"
                                                     name="Cumulative Balance"
-                                                    stroke="#1d4ed8"
+                                                    stroke="#3b82f6"
                                                     strokeWidth={2.5}
                                                     dot={false}
                                                 />
@@ -455,27 +464,36 @@ export default function Forecast() {
                                     </div>
                                 </div>
 
-                                <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                                    <h3 className="mb-4 text-sm font-semibold text-slate-800">
+                                <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+                                    <h3 className="mb-4 text-sm font-semibold text-slate-200">
                                         Daily Inflows (Open + Pipeline) vs. Expected Outflow
                                     </h3>
                                     <div className="h-72 w-full">
                                         <ResponsiveContainer width="100%" height="100%">
                                             <BarChart data={chartData}>
-                                                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                                                <XAxis dataKey="date" tick={{ fontSize: 11 }} />
+                                                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                                                <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#94a3b8" }} stroke="#334155" />
                                                 <YAxis
                                                     tickFormatter={(v) => formatCompactINR(Number(v))}
-                                                    tick={{ fontSize: 11 }}
+                                                    tick={{ fontSize: 11, fill: "#94a3b8" }}
+                                                    stroke="#334155"
                                                     width={72}
                                                 />
-                                                <Tooltip formatter={(val) => formatINR(Number(val))} />
-                                                <Legend wrapperStyle={{ fontSize: "12px" }} />
+                                                <Tooltip
+                                                    formatter={(val) => formatINR(Number(val))}
+                                                    contentStyle={{
+                                                        backgroundColor: "#0f172a",
+                                                        borderColor: "#334155",
+                                                        color: "#f1f5f9",
+                                                        borderRadius: "0.75rem",
+                                                    }}
+                                                />
+                                                <Legend wrapperStyle={{ fontSize: "12px", color: "#cbd5e1" }} />
                                                 <Bar
                                                     dataKey="open_invoice_inflow"
                                                     name="Open Invoice Inflow"
                                                     stackId="inflow"
-                                                    fill="#1d4ed8"
+                                                    fill="#3b82f6"
                                                 />
                                                 <Bar
                                                     dataKey="pipeline_inflow"
@@ -486,7 +504,7 @@ export default function Forecast() {
                                                 <Bar
                                                     dataKey="expected_outflow"
                                                     name="Expected Outflow"
-                                                    fill="#ef4444"
+                                                    fill="#f87171"
                                                 />
                                             </BarChart>
                                         </ResponsiveContainer>
@@ -494,33 +512,33 @@ export default function Forecast() {
                                 </div>
                             </div>
                         ) : (
-                            <div className="mb-8 rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+                            <div className="mb-8 rounded-2xl border border-slate-800 bg-slate-900 p-8 text-center text-sm text-slate-400">
                                 No daily forecast series available.
                             </div>
                         )}
 
                         {/* Collapsible Daily Series Table */}
-                        <section className="mb-8 rounded-xl border border-slate-200 bg-white shadow-sm">
+                        <section className="mb-8 rounded-2xl border border-slate-800 bg-slate-900">
                             <button
                                 type="button"
                                 onClick={() => setTableOpen((prev) => !prev)}
-                                className="flex w-full items-center justify-between px-5 py-4 text-left hover:bg-slate-50"
+                                className="flex w-full items-center justify-between px-5 py-4 text-left hover:bg-slate-800/50"
                             >
-                                <span className="text-sm font-semibold text-slate-800">
+                                <span className="text-sm font-semibold text-slate-100">
                                     Daily Cash Flow Series ({data.series.length} days)
                                 </span>
                                 {tableOpen ? (
-                                    <ChevronDown className="h-4 w-4 text-slate-500" />
+                                    <ChevronDown className="h-4 w-4 text-slate-400" />
                                 ) : (
-                                    <ChevronRight className="h-4 w-4 text-slate-500" />
+                                    <ChevronRight className="h-4 w-4 text-slate-400" />
                                 )}
                             </button>
 
                             {tableOpen && (
-                                <div className="overflow-x-auto border-t border-slate-200">
+                                <div className="overflow-x-auto border-t border-slate-800">
                                     <table className="w-full border-collapse text-left text-sm">
                                         <thead>
-                                            <tr className="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-600">
+                                            <tr className="bg-slate-950/60 text-xs font-semibold uppercase tracking-wider text-slate-400">
                                                 <th className="px-4 py-3">Date</th>
                                                 <th className="px-4 py-3 text-right">Open Inflow</th>
                                                 <th className="px-4 py-3 text-right">Pipeline Inflow</th>
@@ -530,32 +548,32 @@ export default function Forecast() {
                                                 <th className="px-4 py-3 text-right">Cumulative Balance</th>
                                             </tr>
                                         </thead>
-                                        <tbody className="divide-y divide-slate-100">
+                                        <tbody className="divide-y divide-slate-800">
                                             {data.series.map((pt) => (
-                                                <tr key={pt.date} className="hover:bg-slate-50/70">
-                                                    <td className="px-4 py-2.5 font-medium text-slate-800">
+                                                <tr key={pt.date} className="hover:bg-slate-800/40">
+                                                    <td className="px-4 py-2.5 font-medium text-slate-200">
                                                         {pt.date}
                                                     </td>
-                                                    <td className="px-4 py-2.5 text-right tabular-nums">
+                                                    <td className="px-4 py-2.5 text-right tabular-nums text-slate-300">
                                                         {formatINR(pt.open_invoice_inflow ?? pt.expected_inflow)}
                                                     </td>
-                                                    <td className="px-4 py-2.5 text-right tabular-nums text-slate-600">
+                                                    <td className="px-4 py-2.5 text-right tabular-nums text-slate-400">
                                                         {formatINR(pt.pipeline_inflow ?? 0)}
                                                     </td>
-                                                    <td className="px-4 py-2.5 text-right font-medium tabular-nums text-blue-700">
+                                                    <td className="px-4 py-2.5 text-right font-medium tabular-nums text-blue-400">
                                                         {formatINR(pt.expected_inflow)}
                                                     </td>
-                                                    <td className="px-4 py-2.5 text-right tabular-nums text-red-700">
+                                                    <td className="px-4 py-2.5 text-right tabular-nums text-red-400">
                                                         {formatINR(pt.expected_outflow)}
                                                     </td>
                                                     <td
                                                         className={`px-4 py-2.5 text-right font-semibold tabular-nums ${
-                                                            Number(pt.net) < 0 ? "text-red-700" : "text-emerald-700"
+                                                            Number(pt.net) < 0 ? "text-red-400" : "text-emerald-400"
                                                         }`}
                                                     >
                                                         {formatINR(pt.net)}
                                                     </td>
-                                                    <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-slate-900">
+                                                    <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-white">
                                                         {formatINR(pt.cumulative_balance)}
                                                     </td>
                                                 </tr>
@@ -567,14 +585,14 @@ export default function Forecast() {
                         </section>
 
                         {/* Assumptions & Accuracy Note (Always Visible) */}
-                        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-                            <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-700">
+                        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+                            <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
                                 Model Assumptions & Validation Note
                             </h2>
-                            <p className="mt-2 rounded-lg border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs font-medium text-blue-900">
+                            <p className="mt-2 rounded-xl border border-blue-500/30 bg-blue-500/10 px-3.5 py-2.5 text-xs font-medium text-blue-200">
                                 {data.accuracy_note}
                             </p>
-                            <ul className="mt-4 list-disc space-y-1.5 pl-5 text-sm text-slate-600">
+                            <ul className="mt-4 list-disc space-y-1.5 pl-5 text-sm text-slate-300">
                                 {data.assumptions.map((item, idx) => (
                                     <li key={idx}>{item}</li>
                                 ))}
@@ -586,19 +604,19 @@ export default function Forecast() {
 
             {/* Admin Manual Override Modal */}
             {overrideOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
                     <form
                         onSubmit={(e) => void handleOverrideSubmit(e)}
-                        className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl"
+                        className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-xl"
                     >
-                        <h3 className="text-lg font-semibold text-slate-900">
+                        <h3 className="text-lg font-semibold text-white">
                             Set Manual Liquidity Override
                         </h3>
-                        <p className="mt-1 text-sm text-slate-500">
+                        <p className="mt-1 text-sm text-slate-400">
                             Changes are recorded in the audit log and affect optimizer urgency.
                         </p>
 
-                        <label className="mt-4 block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                        <label className="mt-4 block text-xs font-semibold uppercase tracking-wider text-slate-400">
                             Override Status
                         </label>
                         <select
@@ -608,7 +626,7 @@ export default function Forecast() {
                                     e.target.value as "NONE" | "URGENT" | "WATCH" | "HEALTHY"
                                 )
                             }
-                            className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-700 focus:ring-1 focus:ring-blue-700"
+                            className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
                         >
                             <option value="NONE">None (use forecast)</option>
                             <option value="URGENT">URGENT</option>
@@ -616,7 +634,7 @@ export default function Forecast() {
                             <option value="HEALTHY">HEALTHY</option>
                         </select>
 
-                        <label className="mt-4 block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                        <label className="mt-4 block text-xs font-semibold uppercase tracking-wider text-slate-400">
                             Reason (Required)
                         </label>
                         <textarea
@@ -625,21 +643,21 @@ export default function Forecast() {
                             value={overrideReason}
                             onChange={(e) => setOverrideReason(e.target.value)}
                             placeholder="e.g., Upcoming tax outflow not in historical cash_flows..."
-                            className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-700 focus:ring-1 focus:ring-blue-700"
+                            className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
                         />
 
                         <div className="mt-5 flex justify-end gap-3">
                             <button
                                 type="button"
                                 onClick={() => setOverrideOpen(false)}
-                                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                className="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-700"
                             >
                                 Cancel
                             </button>
                             <button
                                 type="submit"
                                 disabled={overrideSubmitting}
-                                className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-60"
+                                className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-60"
                             >
                                 {overrideSubmitting ? "Saving..." : "Save Override"}
                             </button>

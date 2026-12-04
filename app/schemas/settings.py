@@ -52,6 +52,8 @@ class AuditLogsResponse(BaseModel):
 
 
 class PaymentModelInfo(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+
     model_id: str
     version: str
     threshold: float
@@ -61,6 +63,8 @@ class PaymentModelInfo(BaseModel):
 
 
 class ForecastModelInfo(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+
     model_version: str
     accuracy_note: str
 

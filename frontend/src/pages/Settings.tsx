@@ -290,21 +290,21 @@ export default function Settings() {
 
     if (!isAdmin) {
         return (
-            <div className="min-h-screen bg-white text-slate-900">
+            <div className="min-h-screen bg-slate-950 text-slate-100">
                 <div className="mx-auto max-w-3xl px-6 py-16">
                     <Link
                         to="/"
-                        className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-blue-700 hover:text-blue-800"
+                        className="mb-6 inline-flex items-center gap-1.5 text-sm font-medium text-blue-400 hover:text-blue-300"
                     >
                         <ArrowLeft className="h-4 w-4" />
                         Back to Dashboard
                     </Link>
-                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-8 text-center shadow-sm">
-                        <ShieldAlert className="mx-auto h-10 w-10 text-amber-700" />
-                        <h1 className="mt-4 text-xl font-bold text-slate-900">
+                    <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-8 text-center">
+                        <ShieldAlert className="mx-auto h-10 w-10 text-amber-400" />
+                        <h1 className="mt-4 text-xl font-bold text-white">
                             Admin access required
                         </h1>
-                        <p className="mt-2 text-sm text-slate-600">
+                        <p className="mt-2 text-sm text-slate-300">
                             System settings, business rules, audit logs, and user role management are restricted to administrators.
                         </p>
                     </div>
@@ -314,22 +314,22 @@ export default function Settings() {
     }
 
     return (
-        <div className="min-h-screen bg-white text-slate-900">
+        <div className="min-h-screen bg-slate-950 text-slate-100">
             <div className="mx-auto max-w-7xl px-6 py-8">
                 {/* Header */}
-                <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-6">
+                <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-6">
                     <div>
                         <Link
                             to="/"
-                            className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-blue-700 hover:text-blue-800"
+                            className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-blue-400 hover:text-blue-300"
                         >
                             <ArrowLeft className="h-4 w-4" />
                             Back to Dashboard
                         </Link>
-                        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                        <h1 className="text-2xl font-bold tracking-tight text-white">
                             Admin Settings & Governance
                         </h1>
-                        <p className="mt-1 text-sm text-slate-500">
+                        <p className="mt-1 text-sm text-slate-400">
                             Manage optimizer assumptions, urgency overrides, audit trails, system diagnostics, and user roles.
                         </p>
                     </div>
@@ -338,7 +338,7 @@ export default function Settings() {
                         type="button"
                         onClick={() => void loadAll()}
                         disabled={loading}
-                        className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-800 disabled:opacity-60"
+                        className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500 disabled:opacity-60"
                     >
                         <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
                         Refresh
@@ -351,8 +351,8 @@ export default function Settings() {
                         role={toast.type === "error" ? "alert" : "status"}
                         className={`mb-6 flex items-center justify-between rounded-xl border px-4 py-3 text-sm font-medium shadow-sm ${
                             toast.type === "success"
-                                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                                : "border-red-200 bg-red-50 text-red-800"
+                                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                                : "border-red-500/30 bg-red-500/10 text-red-300"
                         }`}
                     >
                         <div className="flex items-center gap-2">
@@ -366,7 +366,7 @@ export default function Settings() {
                         <button
                             type="button"
                             onClick={() => setToast(null)}
-                            className="ml-4 rounded p-1 hover:bg-black/5"
+                            className="ml-4 rounded p-1 hover:bg-white/10"
                             aria-label="Dismiss notification"
                         >
                             <X className="h-4 w-4" />
@@ -376,17 +376,17 @@ export default function Settings() {
 
                 {/* Urgency Override Card */}
                 {forecast && (
-                    <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-blue-200 bg-blue-50/50 px-5 py-4">
+                    <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-blue-500/25 bg-blue-500/[0.06] px-5 py-4">
                         <div className="flex flex-wrap items-center gap-3 text-sm">
-                            <SlidersHorizontal className="h-4 w-4 text-blue-700" />
-                            <span className="font-semibold text-slate-800">Urgency Override:</span>
+                            <SlidersHorizontal className="h-4 w-4 text-blue-400" />
+                            <span className="font-semibold text-slate-200">Urgency Override:</span>
                             <span
                                 className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${
                                     forecast.effective_status === "URGENT"
-                                        ? "bg-red-100 text-red-800"
+                                        ? "bg-red-500/15 text-red-300"
                                         : forecast.effective_status === "WATCH"
-                                          ? "bg-amber-100 text-amber-800"
-                                          : "bg-emerald-100 text-emerald-800"
+                                          ? "bg-amber-500/15 text-amber-300"
+                                          : "bg-emerald-500/15 text-emerald-300"
                                 }`}
                             >
                                 {forecast.override_active
@@ -394,8 +394,8 @@ export default function Settings() {
                                     : `None (Forecast: ${forecast.forecast_status})`}
                             </span>
                             {forecast.override_active && forecast.override_reason && (
-                                <span className="text-xs text-slate-600">
-                                    Reason: <strong>{forecast.override_reason}</strong>
+                                <span className="text-xs text-slate-300">
+                                    Reason: <strong className="text-white">{forecast.override_reason}</strong>
                                 </span>
                             )}
                         </div>
@@ -413,7 +413,7 @@ export default function Settings() {
                                 setOverrideReason("");
                                 setOverrideOpen(true);
                             }}
-                            className="rounded-lg border border-blue-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-50"
+                            className="rounded-xl border border-blue-500/30 bg-blue-500/10 px-3.5 py-1.5 text-xs font-semibold text-blue-300 hover:bg-blue-500/20"
                         >
                             Set / Clear Override
                         </button>
@@ -421,7 +421,7 @@ export default function Settings() {
                 )}
 
                 {/* Tabs */}
-                <div className="mb-6 flex flex-wrap gap-2 border-b border-slate-200">
+                <div className="mb-6 flex flex-wrap gap-2 border-b border-slate-800">
                     {[
                         { id: "rules" as const, label: "Business Rules", icon: SlidersHorizontal },
                         { id: "audit" as const, label: "Audit Log", icon: FileText },
@@ -434,8 +434,8 @@ export default function Settings() {
                             onClick={() => setActiveTab(id)}
                             className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold transition-colors ${
                                 activeTab === id
-                                    ? "border-blue-700 text-blue-700"
-                                    : "border-transparent text-slate-500 hover:text-slate-800"
+                                    ? "border-blue-400 text-blue-400"
+                                    : "border-transparent text-slate-400 hover:text-slate-200"
                             }`}
                         >
                             <Icon className="h-4 w-4" />
@@ -445,22 +445,22 @@ export default function Settings() {
                 </div>
 
                 {loading && (
-                    <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 shadow-sm">
+                    <div className="rounded-2xl border border-slate-800 bg-slate-900 p-10 text-center text-sm text-slate-400">
                         Loading settings...
                     </div>
                 )}
 
                 {!loading && error && (
-                    <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-red-900">
+                    <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-6 text-red-200">
                         <div className="flex items-center gap-2 font-semibold">
-                            <AlertCircle className="h-5 w-5 text-red-700" />
+                            <AlertCircle className="h-5 w-5 text-red-400" />
                             Could not load settings
                         </div>
-                        <p className="mt-2 text-sm text-red-800">{error}</p>
+                        <p className="mt-2 text-sm text-red-300">{error}</p>
                         <button
                             type="button"
                             onClick={() => void loadAll()}
-                            className="mt-4 rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white hover:bg-blue-800"
+                            className="mt-4 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500"
                         >
                             Try Again
                         </button>
@@ -468,10 +468,10 @@ export default function Settings() {
                 )}
 
                 {!loading && !error && activeTab === "rules" && (
-                    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+                    <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900">
                         <table className="w-full min-w-[900px] border-collapse text-left text-sm">
                             <thead>
-                                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-600">
+                                <tr className="border-b border-slate-800 bg-slate-950/60 text-xs font-semibold uppercase tracking-wider text-slate-400">
                                     <th className="px-4 py-3">Key</th>
                                     <th className="px-4 py-3">Value</th>
                                     <th className="px-4 py-3">Default</th>
@@ -481,34 +481,34 @@ export default function Settings() {
                                     <th className="px-4 py-3">Action</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-200">
+                            <tbody className="divide-y divide-slate-800">
                                 {rules.map((r) => (
-                                    <tr key={r.key} className="hover:bg-slate-50/70">
-                                        <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-900">
+                                    <tr key={r.key} className="hover:bg-slate-800/40">
+                                        <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-100">
                                             {r.key}
                                         </td>
-                                        <td className="px-4 py-3 font-mono text-xs text-blue-800">
+                                        <td className="px-4 py-3 font-mono text-xs text-blue-400">
                                             {formatRuleValue(r.value)}
                                         </td>
-                                        <td className="px-4 py-3 font-mono text-xs text-slate-500">
+                                        <td className="px-4 py-3 font-mono text-xs text-slate-400">
                                             {formatRuleValue(r.default)}
                                         </td>
                                         <td className="px-4 py-3">
                                             <span
                                                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                                                     r.source === "locked"
-                                                        ? "bg-slate-100 text-slate-700"
-                                                        : "bg-blue-50 text-blue-700 border border-blue-200"
+                                                        ? "bg-slate-800 text-slate-300"
+                                                        : "border border-blue-500/30 bg-blue-500/10 text-blue-300"
                                                 }`}
                                             >
                                                 {r.source === "locked" && <Lock className="h-3 w-3" />}
                                                 {r.source === "locked" ? "Locked" : "Assumption"}
                                             </span>
                                         </td>
-                                        <td className="px-4 py-3 text-xs text-slate-600">
+                                        <td className="px-4 py-3 text-xs text-slate-300">
                                             {r.spec_reference}
                                         </td>
-                                        <td className="px-4 py-3 text-xs text-slate-500">
+                                        <td className="px-4 py-3 text-xs text-slate-400">
                                             {r.updated_by ? (
                                                 <span>
                                                     {r.updated_by} · {formatDateTime(r.updated_at)}
@@ -522,13 +522,13 @@ export default function Settings() {
                                                 <button
                                                     type="button"
                                                     onClick={() => openRuleEdit(r)}
-                                                    className="inline-flex items-center gap-1 rounded-md bg-blue-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-800"
+                                                    className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-blue-500"
                                                 >
                                                     <Pencil className="h-3 w-3" />
                                                     Edit
                                                 </button>
                                             ) : (
-                                                <span className="inline-flex items-center gap-1 text-xs text-slate-400">
+                                                <span className="inline-flex items-center gap-1 text-xs text-slate-500">
                                                     <Lock className="h-3.5 w-3.5" />
                                                     Read-only
                                                 </span>
@@ -543,16 +543,16 @@ export default function Settings() {
 
                 {!loading && !error && activeTab === "audit" && (
                     <div className="space-y-4">
-                        <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                        <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-800 bg-slate-900 p-4">
                             <div>
-                                <label className="block text-xs font-semibold text-slate-600">Action</label>
+                                <label className="block text-xs font-semibold text-slate-400">Action</label>
                                 <select
                                     value={auditAction}
                                     onChange={(e) => {
                                         setAuditOffset(0);
                                         setAuditAction(e.target.value);
                                     }}
-                                    className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-800"
+                                    className="mt-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100"
                                 >
                                     {AUDIT_ACTION_OPTIONS.map((a) => (
                                         <option key={a} value={a}>
@@ -562,14 +562,14 @@ export default function Settings() {
                                 </select>
                             </div>
                             <div>
-                                <label className="block text-xs font-semibold text-slate-600">User</label>
+                                <label className="block text-xs font-semibold text-slate-400">User</label>
                                 <select
                                     value={auditUserId}
                                     onChange={(e) => {
                                         setAuditOffset(0);
                                         setAuditUserId(e.target.value);
                                     }}
-                                    className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-800"
+                                    className="mt-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100"
                                 >
                                     <option value="">All users</option>
                                     {users.map((u) => (
@@ -580,7 +580,7 @@ export default function Settings() {
                                 </select>
                             </div>
                             <div>
-                                <label className="block text-xs font-semibold text-slate-600">From</label>
+                                <label className="block text-xs font-semibold text-slate-400">From</label>
                                 <input
                                     type="date"
                                     value={auditFrom}
@@ -588,11 +588,11 @@ export default function Settings() {
                                         setAuditOffset(0);
                                         setAuditFrom(e.target.value);
                                     }}
-                                    className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-800"
+                                    className="mt-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100"
                                 />
                             </div>
                             <div>
-                                <label className="block text-xs font-semibold text-slate-600">To</label>
+                                <label className="block text-xs font-semibold text-slate-400">To</label>
                                 <input
                                     type="date"
                                     value={auditTo}
@@ -600,7 +600,7 @@ export default function Settings() {
                                         setAuditOffset(0);
                                         setAuditTo(e.target.value);
                                     }}
-                                    className="mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-800"
+                                    className="mt-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100"
                                 />
                             </div>
                             <button
@@ -612,16 +612,16 @@ export default function Settings() {
                                     setAuditTo("");
                                     setAuditOffset(0);
                                 }}
-                                className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                                className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
                             >
                                 Clear filters
                             </button>
                         </div>
 
-                        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+                        <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900">
                             <table className="w-full min-w-[900px] border-collapse text-left text-sm">
                                 <thead>
-                                    <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-600">
+                                    <tr className="border-b border-slate-800 bg-slate-950/60 text-xs font-semibold uppercase tracking-wider text-slate-400">
                                         <th className="w-10 px-3 py-3" />
                                         <th className="px-4 py-3">Timestamp</th>
                                         <th className="px-4 py-3">User</th>
@@ -630,7 +630,7 @@ export default function Settings() {
                                         <th className="px-4 py-3">Transition</th>
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-slate-200">
+                                <tbody className="divide-y divide-slate-800">
                                     {(auditData?.items || []).map((entry: AuditLogEntry) => {
                                         const isExp = Boolean(expandedAudits[entry.id]);
                                         return (
@@ -642,42 +642,42 @@ export default function Settings() {
                                                             [entry.id]: !p[entry.id],
                                                         }))
                                                     }
-                                                    className="cursor-pointer hover:bg-blue-50/40"
+                                                    className="cursor-pointer hover:bg-slate-800/40"
                                                 >
-                                                    <td className="px-3 py-3 text-slate-500">
+                                                    <td className="px-3 py-3 text-slate-400">
                                                         {isExp ? (
-                                                            <ChevronDown className="h-4 w-4 text-blue-700" />
+                                                            <ChevronDown className="h-4 w-4 text-blue-400" />
                                                         ) : (
                                                             <ChevronRight className="h-4 w-4" />
                                                         )}
                                                     </td>
-                                                    <td className="px-4 py-3 text-xs text-slate-600 tabular-nums">
+                                                    <td className="px-4 py-3 text-xs text-slate-400 tabular-nums">
                                                         {formatDateTime(entry.created_at)}
                                                     </td>
-                                                    <td className="px-4 py-3 text-xs text-slate-800">
+                                                    <td className="px-4 py-3 text-xs text-slate-200">
                                                         {entry.user_email || `User #${entry.user_id ?? "—"}`}
                                                     </td>
                                                     <td className="px-4 py-3">
-                                                        <span className="rounded bg-blue-50 px-2 py-0.5 font-mono text-xs font-semibold text-blue-800">
+                                                        <span className="rounded border border-blue-500/30 bg-blue-500/10 px-2 py-0.5 font-mono text-xs font-semibold text-blue-300">
                                                             {entry.action}
                                                         </span>
                                                     </td>
-                                                    <td className="px-4 py-3 text-xs text-slate-700">
+                                                    <td className="px-4 py-3 text-xs text-slate-300">
                                                         {entry.entity_type} {entry.entity_id ? `#${entry.entity_id}` : ""}
                                                     </td>
-                                                    <td className="px-4 py-3 font-mono text-xs text-slate-600">
+                                                    <td className="px-4 py-3 font-mono text-xs text-slate-400">
                                                         {entry.old_status != null || entry.new_status != null
                                                             ? `${String(entry.old_status ?? "null")} → ${String(entry.new_status ?? "null")}`
                                                             : "—"}
                                                     </td>
                                                 </tr>
                                                 {isExp && (
-                                                    <tr className="bg-slate-50">
+                                                    <tr className="bg-slate-950/60">
                                                         <td colSpan={6} className="px-8 py-3">
-                                                            <div className="text-xs font-semibold text-slate-500">
+                                                            <div className="text-xs font-semibold text-slate-400">
                                                                 Payload Summary
                                                             </div>
-                                                            <pre className="mt-1 overflow-x-auto rounded-lg border border-slate-200 bg-white p-3 font-mono text-xs text-slate-800">
+                                                            <pre className="mt-1 overflow-x-auto rounded-lg border border-slate-800 bg-slate-950 p-3 font-mono text-xs text-slate-200">
                                                                 {entry.payload_summary || "{}"}
                                                             </pre>
                                                         </td>
@@ -688,7 +688,7 @@ export default function Settings() {
                                     })}
                                     {(!auditData || auditData.items.length === 0) && (
                                         <tr>
-                                            <td colSpan={6} className="px-4 py-8 text-center text-sm text-slate-500">
+                                            <td colSpan={6} className="px-4 py-8 text-center text-sm text-slate-400">
                                                 No audit log entries match the selected filters.
                                             </td>
                                         </tr>
@@ -698,7 +698,7 @@ export default function Settings() {
                         </div>
 
                         {auditData && auditData.total > 0 && (
-                            <div className="flex items-center justify-between text-xs text-slate-600">
+                            <div className="flex items-center justify-between text-xs text-slate-400">
                                 <span>
                                     Showing {auditOffset + 1}–
                                     {Math.min(auditOffset + auditLimit, auditData.total)} of {auditData.total}
@@ -708,7 +708,7 @@ export default function Settings() {
                                         type="button"
                                         disabled={auditOffset === 0}
                                         onClick={() => setAuditOffset((o) => Math.max(0, o - auditLimit))}
-                                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium hover:bg-slate-50 disabled:opacity-50"
+                                        className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-50"
                                     >
                                         Previous
                                     </button>
@@ -716,7 +716,7 @@ export default function Settings() {
                                         type="button"
                                         disabled={auditOffset + auditLimit >= auditData.total}
                                         onClick={() => setAuditOffset((o) => o + auditLimit)}
-                                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-medium hover:bg-slate-50 disabled:opacity-50"
+                                        className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-50"
                                     >
                                         Next
                                     </button>
@@ -728,89 +728,89 @@ export default function Settings() {
 
                 {!loading && !error && activeTab === "system" && systemInfo && (
                     <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
+                        <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+                            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-400">
                                 Business Date & Schema
-                                <Activity className="h-4 w-4 text-blue-700" />
+                                <Activity className="h-4 w-4 text-blue-400" />
                             </div>
-                            <div className="mt-3 text-2xl font-bold text-slate-900">
+                            <div className="mt-3 text-2xl font-bold text-white">
                                 {systemInfo.business_as_of_date}
                             </div>
-                            <div className="mt-1 text-xs text-slate-600">
-                                Source: <span className="font-mono">{systemInfo.business_as_of_source}</span>
+                            <div className="mt-1 text-xs text-slate-400">
+                                Source: <span className="font-mono text-slate-200">{systemInfo.business_as_of_source}</span>
                             </div>
-                            <div className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-600">
-                                Alembic head: <strong className="font-mono text-slate-900">{systemInfo.alembic_head || "—"}</strong>
+                            <div className="mt-4 border-t border-slate-800 pt-3 text-xs text-slate-400">
+                                Alembic head: <strong className="font-mono text-slate-100">{systemInfo.alembic_head || "—"}</strong>
                             </div>
-                            <div className="mt-1 text-xs text-slate-600">
-                                Embeddings: <span className="font-mono">{systemInfo.ai_models.embedding_model}</span>
+                            <div className="mt-1 text-xs text-slate-400">
+                                Embeddings: <span className="font-mono text-slate-200">{systemInfo.ai_models.embedding_model}</span>
                             </div>
-                            <div className="mt-1 text-xs text-slate-600">
-                                LLM: <span className="font-mono">{systemInfo.ai_models.llm_model}</span>
+                            <div className="mt-1 text-xs text-slate-400">
+                                LLM: <span className="font-mono text-slate-200">{systemInfo.ai_models.llm_model}</span>
                             </div>
                         </div>
 
-                        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
+                        <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
+                            <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-400">
                                 Data Counts
-                                <Database className="h-4 w-4 text-blue-700" />
+                                <Database className="h-4 w-4 text-blue-400" />
                             </div>
                             <div className="mt-3 grid grid-cols-3 gap-3">
                                 <div>
-                                    <div className="text-xs text-slate-500">Invoices</div>
-                                    <div className="text-xl font-bold text-slate-900">{systemInfo.counts.invoices}</div>
+                                    <div className="text-xs text-slate-400">Invoices</div>
+                                    <div className="text-xl font-bold text-white">{systemInfo.counts.invoices}</div>
                                 </div>
                                 <div>
-                                    <div className="text-xs text-slate-500">Open</div>
-                                    <div className="text-xl font-bold text-blue-700">{systemInfo.counts.open_invoices}</div>
+                                    <div className="text-xs text-slate-400">Open</div>
+                                    <div className="text-xl font-bold text-blue-400">{systemInfo.counts.open_invoices}</div>
                                 </div>
                                 <div>
-                                    <div className="text-xs text-slate-500">Buyers</div>
-                                    <div className="text-xl font-bold text-slate-900">{systemInfo.counts.buyers}</div>
+                                    <div className="text-xs text-slate-400">Buyers</div>
+                                    <div className="text-xl font-bold text-white">{systemInfo.counts.buyers}</div>
                                 </div>
                             </div>
-                            <div className="mt-4 border-t border-slate-100 pt-3">
-                                <div className="text-xs font-semibold text-slate-500">Discount Offers by Status</div>
+                            <div className="mt-4 border-t border-slate-800 pt-3">
+                                <div className="text-xs font-semibold text-slate-400">Discount Offers by Status</div>
                                 <div className="mt-2 flex flex-wrap gap-2">
                                     {Object.entries(systemInfo.counts.discount_offers_by_status).map(([st, cnt]) => (
                                         <span
                                             key={st}
-                                            className="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700"
+                                            className="rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-200"
                                         >
-                                            {st}: <strong>{cnt}</strong>
+                                            {st}: <strong className="text-white">{cnt}</strong>
                                         </span>
                                     ))}
                                 </div>
                             </div>
                         </div>
 
-                        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm md:col-span-2">
+                        <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5 md:col-span-2">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                                <h3 className="text-sm font-semibold text-slate-900">
+                                <h3 className="text-sm font-semibold text-white">
                                     Models & Validation Caveats
                                 </h3>
-                                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                                <span className="rounded-full border border-amber-500/30 bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-300">
                                     preliminary, in-sample caveats
                                 </span>
                             </div>
                             <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-                                <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 text-xs text-slate-700">
-                                    <div className="font-semibold text-slate-900">
+                                <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-xs text-slate-300">
+                                    <div className="font-semibold text-white">
                                         Payment Risk ({systemInfo.payment_model.model_id} · {systemInfo.payment_model.version})
                                     </div>
                                     <div className="mt-2 flex flex-wrap gap-4">
-                                        <span>Threshold: <strong>{systemInfo.payment_model.threshold}</strong></span>
-                                        <span>ROC-AUC: <strong>{systemInfo.payment_model.test_metrics.roc_auc?.toFixed(3) ?? "—"}</strong></span>
-                                        <span>Brier: <strong>{systemInfo.payment_model.test_metrics.brier?.toFixed(3) ?? "—"}</strong></span>
-                                        <span>Recall: <strong>{systemInfo.payment_model.test_metrics.recall?.toFixed(3) ?? "—"}</strong></span>
+                                        <span>Threshold: <strong className="text-white">{systemInfo.payment_model.threshold}</strong></span>
+                                        <span>ROC-AUC: <strong className="text-white">{systemInfo.payment_model.test_metrics.roc_auc?.toFixed(3) ?? "—"}</strong></span>
+                                        <span>Brier: <strong className="text-white">{systemInfo.payment_model.test_metrics.brier?.toFixed(3) ?? "—"}</strong></span>
+                                        <span>Recall: <strong className="text-white">{systemInfo.payment_model.test_metrics.recall?.toFixed(3) ?? "—"}</strong></span>
                                     </div>
-                                    <div className="mt-2 text-slate-500">{systemInfo.payment_model.metrics_label}</div>
+                                    <div className="mt-2 text-slate-400">{systemInfo.payment_model.metrics_label}</div>
                                 </div>
-                                <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 text-xs text-slate-700">
-                                    <div className="font-semibold text-slate-900">
+                                <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 text-xs text-slate-300">
+                                    <div className="font-semibold text-white">
                                         Cash Forecast ({systemInfo.forecast_model.model_version})
                                     </div>
-                                    <p className="mt-2 leading-relaxed text-slate-600">
+                                    <p className="mt-2 leading-relaxed text-slate-400">
                                         {systemInfo.forecast_model.accuracy_note}
                                     </p>
                                 </div>
@@ -820,10 +820,10 @@ export default function Settings() {
                 )}
 
                 {!loading && !error && activeTab === "users" && (
-                    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+                    <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900">
                         <table className="w-full min-w-[700px] border-collapse text-left text-sm">
                             <thead>
-                                <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-600">
+                                <tr className="border-b border-slate-800 bg-slate-950/60 text-xs font-semibold uppercase tracking-wider text-slate-400">
                                     <th className="px-4 py-3">ID</th>
                                     <th className="px-4 py-3">Username</th>
                                     <th className="px-4 py-3">Email</th>
@@ -832,21 +832,21 @@ export default function Settings() {
                                     <th className="px-4 py-3">Created</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-200">
+                            <tbody className="divide-y divide-slate-800">
                                 {users.map((u) => {
                                     const isSelf = u.username === currentUsername;
                                     return (
-                                        <tr key={u.id} className="hover:bg-slate-50/70">
-                                            <td className="px-4 py-3 text-xs text-slate-500">#{u.id}</td>
-                                            <td className="px-4 py-3 font-medium text-slate-900">
+                                        <tr key={u.id} className="hover:bg-slate-800/40">
+                                            <td className="px-4 py-3 text-xs text-slate-400">#{u.id}</td>
+                                            <td className="px-4 py-3 font-medium text-slate-100">
                                                 {u.username}
                                                 {isSelf && (
-                                                    <span className="ml-2 rounded bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
+                                                    <span className="ml-2 rounded border border-blue-500/30 bg-blue-500/10 px-2 py-0.5 text-[11px] font-semibold text-blue-300">
                                                         You
                                                     </span>
                                                 )}
                                             </td>
-                                            <td className="px-4 py-3 text-xs text-slate-600">{u.email || "—"}</td>
+                                            <td className="px-4 py-3 text-xs text-slate-300">{u.email || "—"}</td>
                                             <td className="px-4 py-3">
                                                 <select
                                                     disabled={isSelf}
@@ -861,7 +861,7 @@ export default function Settings() {
                                                             setRoleReason("");
                                                         }
                                                     }}
-                                                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-800 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
+                                                    className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs font-medium text-slate-100 disabled:cursor-not-allowed disabled:bg-slate-800 disabled:text-slate-500"
                                                 >
                                                     <option value="admin">admin</option>
                                                     <option value="finance_manager">finance_manager</option>
@@ -872,14 +872,14 @@ export default function Settings() {
                                                 <span
                                                     className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${
                                                         u.is_active
-                                                            ? "bg-emerald-100 text-emerald-800"
-                                                            : "bg-slate-100 text-slate-600"
+                                                            ? "bg-emerald-500/15 text-emerald-300"
+                                                            : "bg-slate-800 text-slate-400"
                                                     }`}
                                                 >
                                                     {u.is_active ? "Active" : "Inactive"}
                                                 </span>
                                             </td>
-                                            <td className="px-4 py-3 text-xs text-slate-500">
+                                            <td className="px-4 py-3 text-xs text-slate-400">
                                                 {formatDateTime(u.created_at)}
                                             </td>
                                         </tr>
@@ -893,24 +893,24 @@ export default function Settings() {
 
             {/* Edit Assumption Modal */}
             {editRule && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-                    <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
-                        <h3 className="text-lg font-semibold text-slate-900">
-                            Edit Assumption — <span className="font-mono text-blue-700">{editRule.key}</span>
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
+                    <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
+                        <h3 className="text-lg font-semibold text-white">
+                            Edit Assumption — <span className="font-mono text-blue-400">{editRule.key}</span>
                         </h3>
-                        <p className="mt-1 text-xs text-slate-500">
-                            Default: <span className="font-mono">{formatRuleValue(editRule.default)}</span> · {editRule.spec_reference}
+                        <p className="mt-1 text-xs text-slate-400">
+                            Default: <span className="font-mono text-slate-200">{formatRuleValue(editRule.default)}</span> · {editRule.spec_reference}
                         </p>
 
                         <div className="mt-4">
-                            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
                                 Value
                             </label>
                             {editRule.key === "forecast.include_pipeline" ? (
                                 <select
                                     value={editBoolValue ? "true" : "false"}
                                     onChange={(e) => setEditBoolValue(e.target.value === "true")}
-                                    className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                                    className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"
                                 >
                                     <option value="true">true</option>
                                     <option value="false">false</option>
@@ -921,13 +921,13 @@ export default function Settings() {
                                     step="0.001"
                                     value={editValue}
                                     onChange={(e) => setEditValue(e.target.value)}
-                                    className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                                    className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"
                                 />
                             )}
                         </div>
 
                         <div className="mt-4">
-                            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
                                 Reason (required)
                             </label>
                             <textarea
@@ -935,7 +935,7 @@ export default function Settings() {
                                 onChange={(e) => setEditReason(e.target.value)}
                                 rows={3}
                                 placeholder="Explain why this assumption is being changed..."
-                                className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                                className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
                             />
                         </div>
 
@@ -944,7 +944,7 @@ export default function Settings() {
                                 type="button"
                                 disabled={editSaving || !editReason.trim()}
                                 onClick={() => void submitRuleUpdate(true)}
-                                className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                                className="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-50"
                             >
                                 <RotateCcw className="h-3.5 w-3.5" />
                                 Reset to default
@@ -953,7 +953,7 @@ export default function Settings() {
                                 <button
                                     type="button"
                                     onClick={() => setEditRule(null)}
-                                    className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                    className="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-700"
                                 >
                                     Cancel
                                 </button>
@@ -961,7 +961,7 @@ export default function Settings() {
                                     type="button"
                                     disabled={editSaving || !editReason.trim()}
                                     onClick={() => void submitRuleUpdate(false)}
-                                    className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
+                                    className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
                                 >
                                     {editSaving ? "Saving..." : "Save"}
                                 </button>
@@ -973,27 +973,27 @@ export default function Settings() {
 
             {/* Confirm User Role Modal */}
             {roleTarget && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-                    <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
-                        <h3 className="text-lg font-semibold text-slate-900">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
+                    <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
+                        <h3 className="text-lg font-semibold text-white">
                             Confirm Role Change — {roleTarget.user.username}
                         </h3>
-                        <p className="mt-1 text-sm text-slate-600">
-                            Change role from <strong>{roleTarget.user.role}</strong> to{" "}
-                            <strong>{roleTarget.newRole}</strong>.
+                        <p className="mt-1 text-sm text-slate-400">
+                            Change role from <strong className="text-slate-200">{roleTarget.user.role}</strong> to{" "}
+                            <strong className="text-slate-200">{roleTarget.newRole}</strong>.
                         </p>
                         <textarea
                             value={roleReason}
                             onChange={(e) => setRoleReason(e.target.value)}
                             rows={3}
                             placeholder="Reason for role change (required for audit log)..."
-                            className="mt-4 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                            className="mt-4 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
                         />
                         <div className="mt-5 flex justify-end gap-3">
                             <button
                                 type="button"
                                 onClick={() => setRoleTarget(null)}
-                                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                className="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-700"
                             >
                                 Cancel
                             </button>
@@ -1001,7 +1001,7 @@ export default function Settings() {
                                 type="button"
                                 disabled={roleSaving || !roleReason.trim()}
                                 onClick={() => void submitRoleChange()}
-                                className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
+                                className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
                             >
                                 {roleSaving ? "Saving..." : "Confirm Change"}
                             </button>
@@ -1012,16 +1012,16 @@ export default function Settings() {
 
             {/* Urgency Override Modal */}
             {overrideOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-                    <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl">
-                        <h3 className="text-lg font-semibold text-slate-900">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
+                    <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-xl">
+                        <h3 className="text-lg font-semibold text-white">
                             Set Manual Urgency Override
                         </h3>
-                        <p className="mt-1 text-xs text-slate-500">
+                        <p className="mt-1 text-xs text-slate-400">
                             Recorded to the audit log. Choose None to revert to the forecast status.
                         </p>
                         <div className="mt-4">
-                            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
                                 Override Status
                             </label>
                             <select
@@ -1031,7 +1031,7 @@ export default function Settings() {
                                         e.target.value as "NONE" | "URGENT" | "WATCH" | "HEALTHY"
                                     )
                                 }
-                                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                                className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"
                             >
                                 <option value="NONE">None (use forecast)</option>
                                 <option value="URGENT">URGENT</option>
@@ -1040,7 +1040,7 @@ export default function Settings() {
                             </select>
                         </div>
                         <div className="mt-4">
-                            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
                                 Reason (required)
                             </label>
                             <textarea
@@ -1048,14 +1048,14 @@ export default function Settings() {
                                 onChange={(e) => setOverrideReason(e.target.value)}
                                 rows={3}
                                 placeholder="e.g., Simulated stress test or treasury directive..."
-                                className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                                className="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500"
                             />
                         </div>
                         <div className="mt-5 flex justify-end gap-3">
                             <button
                                 type="button"
                                 onClick={() => setOverrideOpen(false)}
-                                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                                className="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-700"
                             >
                                 Cancel
                             </button>
@@ -1063,7 +1063,7 @@ export default function Settings() {
                                 type="button"
                                 disabled={overrideSaving || !overrideReason.trim()}
                                 onClick={() => void submitOverride()}
-                                className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
+                                className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
                             >
                                 {overrideSaving ? "Saving..." : "Save Override"}
                             </button>

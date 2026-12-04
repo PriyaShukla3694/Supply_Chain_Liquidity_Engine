@@ -66,34 +66,34 @@ function CitationCard({ citation }: { citation: AssistantCitation }) {
     const [open, setOpen] = useState(false);
 
     return (
-        <div className="rounded-lg border border-slate-200 bg-slate-50/70">
+        <div className="rounded-xl border border-slate-800 bg-slate-950/60">
             <button
                 type="button"
                 onClick={() => setOpen((prev) => !prev)}
-                className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs hover:bg-slate-100/70"
+                className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs hover:bg-slate-800/60"
             >
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <BookOpen className="h-3.5 w-3.5 shrink-0 text-blue-700" />
-                    <span className="font-semibold text-slate-800">
+                    <BookOpen className="h-3.5 w-3.5 shrink-0 text-blue-400" />
+                    <span className="font-semibold text-slate-200">
                         {citation.document_name}
                     </span>
                     {citation.section && (
-                        <span className="truncate text-slate-600">
+                        <span className="truncate text-slate-400">
                             · {citation.section}
                         </span>
                     )}
-                    <span className="rounded bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-medium text-slate-700">
+                    <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-medium text-slate-300">
                         v{citation.version}
                     </span>
                 </div>
                 {open ? (
-                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                 ) : (
-                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                 )}
             </button>
             {open && (
-                <div className="border-t border-slate-200 bg-white px-3 py-2.5 text-xs leading-relaxed text-slate-600 whitespace-pre-wrap">
+                <div className="border-t border-slate-800 bg-slate-950/90 px-3 py-2.5 text-xs leading-relaxed text-slate-300 whitespace-pre-wrap">
                     {citation.snippet}
                 </div>
             )}
@@ -126,71 +126,71 @@ function DataUsedPanel({
         : [];
 
     return (
-        <div className="mt-3 rounded-lg border border-blue-200/80 bg-blue-50/40">
+        <div className="mt-3 rounded-xl border border-blue-500/25 bg-blue-500/[0.06]">
             <button
                 type="button"
                 onClick={() => setOpen((prev) => !prev)}
-                className="flex w-full items-center justify-between px-3 py-2 text-left text-xs font-semibold text-blue-900 hover:bg-blue-50"
+                className="flex w-full items-center justify-between px-3 py-2 text-left text-xs font-semibold text-blue-300 hover:bg-blue-500/10"
             >
                 <span className="inline-flex items-center gap-1.5">
-                    <Database className="h-3.5 w-3.5 text-blue-700" />
+                    <Database className="h-3.5 w-3.5 text-blue-400" />
                     Data used
                 </span>
                 {open ? (
-                    <ChevronDown className="h-3.5 w-3.5 text-blue-700" />
+                    <ChevronDown className="h-3.5 w-3.5 text-blue-400" />
                 ) : (
-                    <ChevronRight className="h-3.5 w-3.5 text-blue-700" />
+                    <ChevronRight className="h-3.5 w-3.5 text-blue-400" />
                 )}
             </button>
 
             {open && (
-                <div className="border-t border-blue-200/70 bg-white px-3 py-3 text-xs text-slate-700 space-y-3">
+                <div className="border-t border-blue-500/20 bg-slate-950/70 px-3 py-3 text-xs text-slate-300 space-y-3">
                     {intent === "explain_recommendation" && (
                         <>
                             {outcome === "recommended" ? (
                                 <>
                                     <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                                        <div className="rounded-md bg-slate-50 p-2">
-                                            <div className="text-[11px] text-slate-500">Tier / Cap</div>
-                                            <div className="mt-0.5 font-semibold text-slate-900">
+                                        <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2">
+                                            <div className="text-[11px] text-slate-400">Tier / Cap</div>
+                                            <div className="mt-0.5 font-semibold text-slate-100">
                                                 Tier {String(data.buyer_tier ?? "—")} ({String(data.tier_cap_pct ?? "—")})
                                             </div>
                                         </div>
-                                        <div className="rounded-md bg-slate-50 p-2">
-                                            <div className="text-[11px] text-slate-500">P(late)</div>
-                                            <div className="mt-0.5 font-semibold tabular-nums text-slate-900">
+                                        <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2">
+                                            <div className="text-[11px] text-slate-400">P(late)</div>
+                                            <div className="mt-0.5 font-semibold tabular-nums text-slate-100">
                                                 {formatPct(data.p_late_pct, data.p_late)}
                                             </div>
                                         </div>
-                                        <div className="rounded-md bg-slate-50 p-2">
-                                            <div className="text-[11px] text-slate-500">P(accept)</div>
-                                            <div className="mt-0.5 font-semibold tabular-nums text-slate-900">
+                                        <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2">
+                                            <div className="text-[11px] text-slate-400">P(accept)</div>
+                                            <div className="mt-0.5 font-semibold tabular-nums text-slate-100">
                                                 {formatPct(data.p_accept_pct, data.p_accept)}
                                             </div>
                                         </div>
-                                        <div className="rounded-md bg-slate-50 p-2">
-                                            <div className="text-[11px] text-slate-500">Discount ({chosenRate || "—"})</div>
-                                            <div className="mt-0.5 font-semibold tabular-nums text-slate-900">
+                                        <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2">
+                                            <div className="text-[11px] text-slate-400">Discount ({chosenRate || "—"})</div>
+                                            <div className="mt-0.5 font-semibold tabular-nums text-slate-100">
                                                 {formatINR(data.discount_amount)}
                                             </div>
                                         </div>
-                                        <div className="rounded-md bg-slate-50 p-2">
-                                            <div className="text-[11px] text-slate-500">Approval</div>
-                                            <div className="mt-0.5 font-semibold text-slate-900">
+                                        <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2">
+                                            <div className="text-[11px] text-slate-400">Approval</div>
+                                            <div className="mt-0.5 font-semibold text-slate-100">
                                                 {data.requires_approval ? "Required" : "Not required"}
                                             </div>
                                         </div>
-                                        <div className="rounded-md bg-slate-50 p-2">
-                                            <div className="text-[11px] text-slate-500">Budget Remaining</div>
-                                            <div className="mt-0.5 font-semibold tabular-nums text-slate-900">
+                                        <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2">
+                                            <div className="text-[11px] text-slate-400">Budget Remaining</div>
+                                            <div className="mt-0.5 font-semibold tabular-nums text-slate-100">
                                                 {formatINR(budget?.remaining_budget)}
                                             </div>
                                         </div>
-                                        <div className="rounded-md bg-slate-50 p-2 col-span-2">
-                                            <div className="text-[11px] text-slate-500">Urgency</div>
-                                            <div className="mt-0.5 font-semibold text-slate-900">
+                                        <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2 col-span-2">
+                                            <div className="text-[11px] text-slate-400">Urgency</div>
+                                            <div className="mt-0.5 font-semibold text-slate-100">
                                                 {String(urgency?.effective_status ?? "—")}{" "}
-                                                <span className="font-normal text-slate-500">
+                                                <span className="font-normal text-slate-400">
                                                     (source: {String(urgency?.urgency_source ?? "—")})
                                                 </span>
                                             </div>
@@ -198,16 +198,16 @@ function DataUsedPanel({
                                     </div>
 
                                     {gridRows.length > 0 && (
-                                        <div className="overflow-hidden rounded-md border border-slate-200">
+                                        <div className="overflow-hidden rounded-lg border border-slate-800">
                                             <table className="w-full text-left text-xs">
-                                                <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+                                                <thead className="bg-slate-900 text-[11px] uppercase tracking-wide text-slate-400">
                                                     <tr>
                                                         <th className="px-2.5 py-1.5">Grid Rate</th>
                                                         <th className="px-2.5 py-1.5 text-right">EBV</th>
                                                         <th className="px-2.5 py-1.5 text-right">P(accept)</th>
                                                     </tr>
                                                 </thead>
-                                                <tbody className="divide-y divide-slate-100">
+                                                <tbody className="divide-y divide-slate-800">
                                                     {gridRows.map((row, idx) => {
                                                         const rate = String(row.rate_pct ?? "");
                                                         const isChosen = chosenRate !== "" && rate === chosenRate;
@@ -216,14 +216,14 @@ function DataUsedPanel({
                                                                 key={idx}
                                                                 className={
                                                                     isChosen
-                                                                        ? "bg-blue-50 font-semibold text-blue-900"
-                                                                        : "text-slate-700"
+                                                                        ? "bg-blue-500/15 font-semibold text-blue-200"
+                                                                        : "text-slate-300"
                                                                 }
                                                             >
                                                                 <td className="px-2.5 py-1.5">
                                                                     {rate}
                                                                     {isChosen && (
-                                                                        <span className="ml-2 rounded bg-blue-700 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                                                                        <span className="ml-2 rounded bg-blue-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
                                                                             Chosen
                                                                         </span>
                                                                     )}
@@ -246,18 +246,18 @@ function DataUsedPanel({
                                 <div className="space-y-2">
                                     <div className="flex flex-wrap gap-4">
                                         <div>
-                                            <span className="text-slate-500">Outcome: </span>
-                                            <strong className="text-slate-900">{outcome || "—"}</strong>
+                                            <span className="text-slate-400">Outcome: </span>
+                                            <strong className="text-slate-100">{outcome || "—"}</strong>
                                         </div>
                                         <div>
-                                            <span className="text-slate-500">Budget Remaining: </span>
-                                            <strong className="tabular-nums text-slate-900">
+                                            <span className="text-slate-400">Budget Remaining: </span>
+                                            <strong className="tabular-nums text-slate-100">
                                                 {formatINR(budget?.remaining_budget)}
                                             </strong>
                                         </div>
                                         <div>
-                                            <span className="text-slate-500">Urgency: </span>
-                                            <strong className="text-slate-900">
+                                            <span className="text-slate-400">Urgency: </span>
+                                            <strong className="text-slate-100">
                                                 {String(urgency?.effective_status ?? "—")} (
                                                 {String(urgency?.urgency_source ?? "—")})
                                             </strong>
@@ -268,7 +268,7 @@ function DataUsedPanel({
                                             {exclusionReasons.map((reason, idx) => (
                                                 <span
                                                     key={idx}
-                                                    className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                                                    className="rounded border border-slate-700 bg-slate-800 px-2 py-0.5 text-[11px] font-medium text-slate-200"
                                                 >
                                                     {reason}
                                                 </span>
@@ -282,32 +282,32 @@ function DataUsedPanel({
 
                     {intent === "liquidity_status" && (
                         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                            <div className="rounded-md bg-slate-50 p-2">
-                                <div className="text-[11px] text-slate-500">Forecast Status</div>
-                                <div className="mt-0.5 font-semibold text-slate-900">
+                            <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2">
+                                <div className="text-[11px] text-slate-400">Forecast Status</div>
+                                <div className="mt-0.5 font-semibold text-slate-100">
                                     {String(data.forecast_status ?? "—")}
                                 </div>
                             </div>
-                            <div className="rounded-md bg-slate-50 p-2">
-                                <div className="text-[11px] text-slate-500">Effective Status</div>
-                                <div className="mt-0.5 font-semibold text-slate-900">
+                            <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2">
+                                <div className="text-[11px] text-slate-400">Effective Status</div>
+                                <div className="mt-0.5 font-semibold text-slate-100">
                                     {String(data.effective_status ?? "—")}
                                     {data.urgency_source ? (
-                                        <span className="ml-1 font-normal text-slate-500">
+                                        <span className="ml-1 font-normal text-slate-400">
                                             ({String(data.urgency_source)})
                                         </span>
                                     ) : null}
                                 </div>
                             </div>
-                            <div className="rounded-md bg-slate-50 p-2">
-                                <div className="text-[11px] text-slate-500">7-Day Net</div>
-                                <div className="mt-0.5 font-semibold tabular-nums text-slate-900">
+                            <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2">
+                                <div className="text-[11px] text-slate-400">7-Day Net</div>
+                                <div className="mt-0.5 font-semibold tabular-nums text-slate-100">
                                     {formatINR(data.net_7d)}
                                 </div>
                             </div>
-                            <div className="rounded-md bg-slate-50 p-2">
-                                <div className="text-[11px] text-slate-500">30-Day Net</div>
-                                <div className="mt-0.5 font-semibold tabular-nums text-slate-900">
+                            <div className="rounded-lg border border-slate-800 bg-slate-900/80 p-2">
+                                <div className="text-[11px] text-slate-400">30-Day Net</div>
+                                <div className="mt-0.5 font-semibold tabular-nums text-slate-100">
                                     {formatINR(data.net_30d)}
                                 </div>
                             </div>
@@ -447,27 +447,27 @@ export default function Assistant() {
     };
 
     return (
-        <div className="flex min-h-screen flex-col bg-white text-slate-900">
+        <div className="flex min-h-screen flex-col bg-slate-950 text-slate-100">
             {/* Header */}
-            <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
-                <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3.5 sm:px-6">
+            <header className="sticky top-0 z-20 border-b border-slate-800 bg-slate-950/90 backdrop-blur">
+                <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
                     <div className="flex items-center gap-3">
                         <Link
                             to="/"
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs font-medium text-blue-400 hover:bg-slate-800 hover:text-blue-300"
                         >
                             <ArrowLeft className="h-3.5 w-3.5" />
-                            Dashboard
+                            Back to Dashboard
                         </Link>
-                        <div className="flex items-center gap-2">
-                            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-700 text-white">
+                        <div className="flex items-center gap-2.5">
+                            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white">
                                 <Bot className="h-4 w-4" />
                             </div>
                             <div>
-                                <h1 className="text-base font-bold text-slate-900">
+                                <h1 className="text-base font-bold text-white">
                                     AI Assistant
                                 </h1>
-                                <p className="text-xs text-slate-500">
+                                <p className="text-xs text-slate-400">
                                     Policy Q&amp;A, discount explanations &amp; liquidity insights
                                 </p>
                             </div>
@@ -476,7 +476,7 @@ export default function Assistant() {
 
                     <div className="flex items-center gap-2.5">
                         {role && (
-                            <span className="hidden rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600 sm:inline-flex">
+                            <span className="hidden rounded-full border border-slate-800 bg-slate-900 px-3 py-1 text-xs font-medium text-slate-300 sm:inline-flex">
                                 Role: {role}
                             </span>
                         )}
@@ -484,7 +484,7 @@ export default function Assistant() {
                             type="button"
                             onClick={handleClearChat}
                             disabled={messages.length === 0 && !errorState}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-45"
                         >
                             <Trash2 className="h-3.5 w-3.5" />
                             Clear chat
@@ -495,11 +495,11 @@ export default function Assistant() {
 
             {/* Analyst role banner */}
             {isAnalyst && (
-                <div className="border-b border-amber-200 bg-amber-50 px-4 py-2.5">
-                    <div className="mx-auto flex max-w-5xl items-center gap-2 text-xs font-medium text-amber-900">
-                        <Info className="h-4 w-4 shrink-0 text-amber-700" />
+                <div className="border-b border-amber-500/20 bg-amber-500/10 px-4 py-2.5">
+                    <div className="mx-auto flex max-w-6xl items-center gap-2 text-xs font-medium text-amber-200">
+                        <Info className="h-4 w-4 shrink-0 text-amber-400" />
                         <span>Policy questions only</span>
-                        <span className="text-amber-700">
+                        <span className="text-amber-300/80">
                             — Invoice recommendation explanations and live liquidity data require Admin or Finance Manager access.
                         </span>
                     </div>
@@ -507,16 +507,16 @@ export default function Assistant() {
             )}
 
             {/* Main chat area */}
-            <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-6 sm:px-6">
+            <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-6 sm:px-6">
                 {messages.length === 0 ? (
-                    <div className="flex flex-1 flex-col items-center justify-center py-10 text-center">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-700 border border-blue-100">
+                    <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-slate-800 bg-slate-900/60 p-8 text-center">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-blue-500/30 bg-blue-500/10 text-blue-400">
                             <Sparkles className="h-6 w-6" />
                         </div>
-                        <h2 className="mt-4 text-lg font-bold text-slate-900">
+                        <h2 className="mt-4 text-lg font-bold text-white">
                             Ask the Treasury &amp; Policy Assistant
                         </h2>
-                        <p className="mt-1.5 max-w-lg text-sm text-slate-500">
+                        <p className="mt-1.5 max-w-lg text-sm text-slate-400">
                             Ask about early-payment discount rules, invoice eligibility, or company liquidity status.
                         </p>
 
@@ -527,7 +527,7 @@ export default function Assistant() {
                                     type="button"
                                     onClick={() => handleChipClick(chip)}
                                     disabled={sending}
-                                    className="rounded-full border border-blue-200 bg-blue-50/60 px-3.5 py-2 text-xs font-medium text-blue-800 transition-colors hover:bg-blue-100/70 disabled:opacity-50"
+                                    className="rounded-full border border-blue-500/30 bg-blue-500/10 px-3.5 py-2 text-xs font-medium text-blue-300 transition-colors hover:bg-blue-500/20 disabled:opacity-50"
                                 >
                                     {chip.label}
                                 </button>
@@ -540,7 +540,7 @@ export default function Assistant() {
                             if (msg.role === "user") {
                                 return (
                                     <div key={msg.id} className="flex justify-end">
-                                        <div className="max-w-[82%] rounded-2xl rounded-br-sm bg-blue-700 px-4 py-3 text-sm text-white shadow-sm whitespace-pre-wrap">
+                                        <div className="max-w-[82%] rounded-2xl rounded-br-sm bg-blue-600 px-4 py-3 text-sm text-white shadow-sm whitespace-pre-wrap">
                                             {msg.content}
                                         </div>
                                     </div>
@@ -551,30 +551,30 @@ export default function Assistant() {
 
                             return (
                                 <div key={msg.id} className="flex justify-start">
-                                    <div className="w-full max-w-[90%] rounded-2xl rounded-bl-sm border border-slate-200 bg-white p-4 shadow-sm">
+                                    <div className="w-full max-w-[90%] rounded-2xl rounded-bl-sm border border-slate-800 bg-slate-900 p-4 shadow-sm">
                                         {/* Refused badge */}
                                         {resp?.refused && (
-                                            <div className="mb-2.5 inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                                            <div className="mb-2.5 inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-300">
                                                 <ShieldAlert className="h-3.5 w-3.5" />
                                                 Not found in policy documents
                                             </div>
                                         )}
 
                                         {/* Answer */}
-                                        <div className="text-sm leading-6 text-slate-800 whitespace-pre-wrap">
+                                        <div className="text-sm leading-6 text-slate-200 whitespace-pre-wrap">
                                             {msg.content}
                                         </div>
 
                                         {/* Metadata badges */}
                                         {resp && (
                                             <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                                                <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-800">
+                                                <span className="rounded-full border border-blue-500/30 bg-blue-500/10 px-2.5 py-0.5 text-[11px] font-medium text-blue-300">
                                                     {resp.intent}
                                                 </span>
-                                                <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                                                <span className="rounded-full border border-slate-700 bg-slate-800 px-2.5 py-0.5 text-[11px] font-medium text-slate-300">
                                                     {resp.model_used}
                                                 </span>
-                                                <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                                                <span className="rounded-full border border-slate-700 bg-slate-800 px-2.5 py-0.5 text-[11px] font-medium text-slate-400">
                                                     {resp.retrieval_mode}
                                                 </span>
                                             </div>
@@ -604,7 +604,7 @@ export default function Assistant() {
                                         )}
 
                                         {/* Disclaimer */}
-                                        <div className="mt-3 border-t border-slate-100 pt-2 text-[11px] text-slate-400">
+                                        <div className="mt-3 border-t border-slate-800 pt-2 text-[11px] text-slate-500">
                                             {resp?.disclaimer ||
                                                 "AI-generated explanation; the optimizer and policy documents are the source of truth"}
                                         </div>
@@ -615,8 +615,8 @@ export default function Assistant() {
 
                         {sending && (
                             <div className="flex justify-start">
-                                <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-sm border border-slate-200 bg-slate-50 px-4 py-3 text-xs font-medium text-slate-500">
-                                    <RefreshCw className="h-3.5 w-3.5 animate-spin text-blue-700" />
+                                <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-sm border border-slate-800 bg-slate-900 px-4 py-3 text-xs font-medium text-slate-400">
+                                    <RefreshCw className="h-3.5 w-3.5 animate-spin text-blue-400" />
                                     Thinking...
                                 </div>
                             </div>
@@ -628,9 +628,9 @@ export default function Assistant() {
 
                 {/* Error banner */}
                 {errorState && (
-                    <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs text-red-200">
                         <div className="flex items-center gap-2">
-                            <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
+                            <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
                             <span>{errorState.message}</span>
                         </div>
                         {errorState.retryText && (
@@ -638,7 +638,7 @@ export default function Assistant() {
                                 type="button"
                                 onClick={() => void sendQuestion(errorState.retryText!, true)}
                                 disabled={sending}
-                                className="inline-flex items-center gap-1 rounded-md border border-red-300 bg-white px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-100/60"
+                                className="inline-flex items-center gap-1 rounded-lg border border-red-500/40 bg-red-500/20 px-2.5 py-1 text-xs font-semibold text-red-200 hover:bg-red-500/30"
                             >
                                 <RefreshCw className="h-3 w-3" />
                                 Retry
@@ -648,8 +648,8 @@ export default function Assistant() {
                 )}
 
                 {/* Input bar */}
-                <div className="sticky bottom-0 border-t border-slate-200 bg-white pt-3 pb-2">
-                    <div className="flex items-end gap-2 rounded-xl border border-slate-300 bg-white p-2 focus-within:border-blue-600 focus-within:ring-2 focus-within:ring-blue-100">
+                <div className="sticky bottom-0 border-t border-slate-800 bg-slate-950 pt-3 pb-2">
+                    <div className="flex items-end gap-2 rounded-2xl border border-slate-800 bg-slate-900 p-2 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20">
                         <textarea
                             ref={inputRef}
                             rows={2}
@@ -658,13 +658,13 @@ export default function Assistant() {
                             onKeyDown={handleKeyDown}
                             placeholder="Ask a question... (Enter to send, Shift+Enter for newline)"
                             disabled={sending}
-                            className="flex-1 resize-none bg-transparent px-2 py-1 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:opacity-60"
+                            className="flex-1 resize-none bg-transparent px-2 py-1 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none disabled:opacity-60"
                         />
                         <button
                             type="button"
                             onClick={() => void sendQuestion(input)}
                             disabled={sending || !input.trim()}
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-45"
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-45"
                         >
                             <Send className="h-3.5 w-3.5" />
                             Send

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import List
 
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, Field, field_validator
 
 
 class AnswerRequest(BaseModel):
@@ -15,7 +15,8 @@ class AnswerRequest(BaseModel):
     query: str = Field(..., description="User question for the LLM")
     limit: int = Field(5, ge=1, le=10, description="Maximum number of document chunks to retrieve")
 
-    @validator("query")
+    @field_validator("query")
+    @classmethod
     def non_empty_query(cls, v: str) -> str:
         if not v or not v.strip():
             raise ValueError("Query must be a non‑empty string")
@@ -34,7 +35,8 @@ class Citation(BaseModel):
     version: str = Field(..., description="Document version string")
     chunk_index: int = Field(..., description="Zero‑based chunk index within the document")
 
-    @validator("index")
+    @field_validator("index")
+    @classmethod
     def positive_index(cls, v: int) -> int:
         if v < 1:
             raise ValueError("Citation index must be >= 1")
